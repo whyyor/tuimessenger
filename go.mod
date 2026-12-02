@@ -6,8 +6,8 @@ require (
 	codeberg.org/tslocum/cbind v0.1.6
 	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/beeper/dummybridge v0.0.0-20260820153546-583dbf0f40c2
-	github.com/chromedp/cdproto v0.159.2
-	github.com/chromedp/chromedp v0.23.0
+	github.com/chromedp/cdproto v0.160.12
+	github.com/chromedp/chromedp v0.24.0
 	github.com/chzyer/readline v1.5.1
 	github.com/disintegration/imaging v1.6.2
 	github.com/gabriel-vasile/mimetype v1.4.16
@@ -19,8 +19,8 @@ require (
 	github.com/mdp/qrterminal/v3 v3.2.1
 	github.com/rivo/uniseg v0.4.7
 	github.com/rs/zerolog v1.35.1
-	github.com/tidwall/gjson v1.20.1
-	github.com/tidwall/sjson v1.2.7
+	github.com/tidwall/gjson v1.20.7
+	github.com/tidwall/sjson v1.2.11
 	github.com/yuin/goldmark v1.8.7
 	github.com/zyedidia/clipboard v1.0.4
 	go.mau.fi/mautrix-meta v0.2611.0
@@ -33,7 +33,7 @@ require (
 	go.mau.fi/zeroconfig v0.2.0
 	golang.org/x/crypto v0.59.0
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.63.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/term v0.48.0
