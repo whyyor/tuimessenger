@@ -207,10 +207,23 @@ Generated from tuimessenger's code, so it's always complete.
 | `image_protocol` | `auto` | `auto`, `kitty`, `ansi` | How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…), ansi uses coloured half-blocks everywhere. |
 | `enable_panels` | `false` | `true`, `false` | Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own. |
 | `show_logged_out` | `false` | `true`, `false` | Show the chats of networks you're logged out of, dimmed, in the chat list and Ctrl+k; they're hidden by default and stay saved either way. |
+| `profile` | `all` | `all` or a name from [`profiles`](#profiles) | The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles. |
 | `classic_layout` | `false` | `true`, `false` | Time and name columns instead of chat bubbles (yours right, theirs left). |
 | `timestamp_style` | `relative` | `relative`, `absolute`, `off` | Times on chat bubbles: relative (now, 5m, 3h), absolute (22:16), or off (only on the selected message). |
 | `backspace1_removes_word` | `true` | `true`, `false` | Backspace deletes a whole word (in terminals that send it as ^H, e.g. Ctrl+Backspace in some). |
 | `backspace2_removes_word` | `false` | `true`, `false` | Backspace deletes a whole word (in terminals that send it as DEL, i.e. most). |
+
+### `profiles`
+
+Named sets of networks: while one is active (`preferences.profile`), only the chats of its networks are listed in the chat list and Ctrl+k. The chat you have open always stays. `all` is built in and shows every chat.
+
+```yaml
+profiles:
+  work: {networks: [slack]}
+  personal: {networks: [whatsapp, telegram, signal]}
+```
+
+Networks: `whatsapp`, `telegram`, `slack`, `instagram`, `facebook`, `signal` (`facebook` is Messenger).
 
 ### `colors`
 

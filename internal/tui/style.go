@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -195,6 +196,7 @@ func setTheme(name string, mode themes.Mode) error {
 // problems found (shown as a toast once the UI is up).
 func applyStyleFile(cfg *config.Config) []string {
 	styleConfig = cfg
+	cfg.Profiles = nil
 	legacy := filepath.Join(cfg.Dir, styleFileName)
 	paths := []string{legacy, config.UserFilePath()}
 	found := false
@@ -221,6 +223,9 @@ func applyStyleFile(cfg *config.Config) []string {
 		for key, value := range uf.Colors {
 			userColors[key] = value
 		}
+		if uf.Set["profiles"] {
+			cfg.Profiles = uf.Profiles
+		}
 		if uf.Set["theme"] {
 			theme = uf.Theme
 			pinnedPrefs["theme"], pinnedFiles["theme"] = true, path
@@ -229,6 +234,15 @@ func applyStyleFile(cfg *config.Config) []string {
 			mode = uf.ThemeMode
 			pinnedPrefs["theme_mode"], pinnedFiles["theme_mode"] = true, path
 		}
+	}
+	switch active := cfg.Preferences.Profile; {
+	case active == "" || active == "all":
+		// every chat
+	case strings.HasPrefix(active, "network:"):
+		// generated from logged-in networks; checked once the backend answers (step 4)
+	case cfg.FindProfile(active) == nil:
+		problems = append(problems, fmt.Sprintf("profile %q doesn't exist anymore; showing all chats", active))
+		cfg.Preferences.Profile = ""
 	}
 	if !found {
 		_ = config.WriteTemplate(config.UserFilePath())

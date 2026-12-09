@@ -364,3 +364,32 @@ func TestTickColors(t *testing.T) {
 		t.Errorf("your tick colours: %s %s", hex(ColorTick), hex(ColorReadTick))
 	}
 }
+
+// Profiles from tuimessenger.yaml reach the config; an active profile that isn't defined anymore falls back to all.
+func TestStyleProfiles(t *testing.T) {
+	path := keepStyle(t) // a temporary tuimessenger.yaml; the global style state is restored afterwards
+
+	cfg, problems := applyYAML(t, path, "profiles:\n  work: {networks: [slack]}\npreferences:\n  profile: work\n")
+	if len(problems) > 0 || cfg.FindProfile("work") == nil || cfg.Preferences.Profile != "work" {
+		t.Fatalf("profiles %+v, active %q, problems %v", cfg.Profiles, cfg.Preferences.Profile, problems)
+	}
+
+	// Removing profiles: and reloading the same config forgets them (applyStyleFile runs again on reloads).
+	if err := os.WriteFile(path, []byte("preferences:\n  profile: all\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if problems = applyStyleFile(cfg); len(problems) > 0 || len(cfg.Profiles) != 0 {
+		t.Errorf("after removing profiles: %+v, problems %v", cfg.Profiles, problems)
+	}
+
+	cfg, problems = applyYAML(t, path, "preferences:\n  profile: gone\n")
+	if len(problems) != 1 || !strings.Contains(problems[0], `"gone"`) || cfg.Preferences.Profile != "" {
+		t.Errorf("a missing profile: active %q, problems %v", cfg.Preferences.Profile, problems)
+	}
+
+	// Network profiles are made from logged-in networks later, so they aren't checked here.
+	cfg, problems = applyYAML(t, path, "preferences:\n  profile: \"network:whatsapp\"\n")
+	if len(problems) > 0 || cfg.Preferences.Profile != "network:whatsapp" {
+		t.Errorf("a network profile: active %q, problems %v", cfg.Preferences.Profile, problems)
+	}
+}

@@ -65,6 +65,7 @@ type UserPreferences struct {
 	ImageProtocol string `yaml:"image_protocol" enum:"auto,kitty,ansi" default:"auto" doc:"How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…), ansi uses coloured half-blocks everywhere."`
 	EnablePanels  bool   `yaml:"enable_panels" doc:"Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own."`
 	ShowLoggedOut bool   `yaml:"show_logged_out" doc:"Show the chats of networks you're logged out of, dimmed, in the chat list and Ctrl+k; they're hidden by default and stay saved either way."`
+	Profile       string `yaml:"profile" default:"all" doc:"The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles."`
 	ClassicLayout bool   `yaml:"classic_layout" doc:"Time and name columns instead of chat bubbles (yours right, theirs left)."`
 	// TimestampStyle for bubbles: "" (relative: now, 5m, 3h, 2d), "absolute", "off".
 	TimestampStyle string `yaml:"timestamp_style" enum:"relative,absolute,off" default:"relative" doc:"Times on chat bubbles: relative (now, 5m, 3h), absolute (22:16), or off (only on the selected message)."`
@@ -128,6 +129,8 @@ type Config struct {
 	Mode string `yaml:"mode,omitempty"`
 
 	Dir string `yaml:"-"`
+
+	Profiles []Profile `yaml:"-"`
 
 	Preferences UserPreferences   `yaml:"preferences"`
 	Keybindings ParsedKeybindings `yaml:"-"`
@@ -267,7 +270,7 @@ func (config *Config) SaveKeybindings() {
 }
 
 func (config *Config) load(name, dir, file string, target interface{}) error {
-	err := os.MkdirAll(dir, 0700)
+	err := os.MkdirAll(dir, 0o700)
 	if err != nil {
 		debug.Print("Failed to create", dir)
 		return err
@@ -300,7 +303,7 @@ func (config *Config) save(name, dir, file string, source interface{}) {
 		return
 	}
 
-	err := os.MkdirAll(dir, 0700)
+	err := os.MkdirAll(dir, 0o700)
 	if err != nil {
 		debug.Print("Failed to create", dir)
 		panic(err)
@@ -317,7 +320,7 @@ func (config *Config) save(name, dir, file string, source interface{}) {
 	}
 
 	path := filepath.Join(dir, file)
-	err = os.WriteFile(path, data, 0600)
+	err = os.WriteFile(path, data, 0o600)
 	if err != nil {
 		debug.Print("Failed to write", name, "to", path)
 		panic(err)

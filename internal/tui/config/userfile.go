@@ -99,10 +99,14 @@ var ColorOptions = []Option{
 // TopOptions are the top-level settings besides colors, preferences and keybindings.
 func TopOptions() []Option {
 	return []Option{
-		{Key: "theme", Type: "string", Enum: themes.Builtin(), Default: themes.Default,
-			Doc: "Colour theme: tuimessenger, any of opencode's themes, or one of yours (themes/<name>.json next to this file, in opencode's format). Ctrl+p → Theme previews them live."},
-		{Key: "theme_mode", Type: "string", Enum: []string{"dark", "light"}, Default: "dark",
-			Doc: "Use a theme's dark or light colours (most opencode themes have both)."},
+		{
+			Key: "theme", Type: "string", Enum: themes.Builtin(), Default: themes.Default,
+			Doc: "Colour theme: tuimessenger, any of opencode's themes, or one of yours (themes/<name>.json next to this file, in opencode's format). Ctrl+p → Theme previews them live.",
+		},
+		{
+			Key: "theme_mode", Type: "string", Enum: []string{"dark", "light"}, Default: "dark",
+			Doc: "Use a theme's dark or light colours (most opencode themes have both).",
+		},
 	}
 }
 
@@ -161,6 +165,7 @@ type UserFile struct {
 	Theme       string
 	ThemeMode   string
 	Colors      map[string]string
+	Profiles    []Profile
 	Preferences map[string]*yaml.Node
 	Keybindings RawKeybindings
 	// Set are the keys present, as "theme", "preferences.file_picker", "colors.accent"…
@@ -187,7 +192,7 @@ func ParseUserFile(data []byte, themesDir string) (*UserFile, []string) {
 	}
 	var problems []string
 	bad := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
-	top := []string{"theme", "theme_mode", "colors", "preferences", "keybindings"}
+	top := []string{"theme", "theme_mode", "colors", "profiles", "preferences", "keybindings"}
 	for i := 0; i+1 < len(doc.Content); i += 2 {
 		key, value := doc.Content[i].Value, doc.Content[i+1]
 		line := doc.Content[i].Line
@@ -207,6 +212,8 @@ func ParseUserFile(data []byte, themesDir string) (*UserFile, []string) {
 			uf.ThemeMode = value.Value
 		case "colors":
 			problems = append(problems, uf.parseColors(value)...)
+		case "profiles":
+			problems = append(problems, uf.parseProfile(value)...)
 		case "preferences":
 			problems = append(problems, uf.parsePreferences(value)...)
 		case "keybindings":
@@ -249,6 +256,67 @@ func (uf *UserFile) parseColors(node *yaml.Node) []string {
 		}
 		uf.Colors[key] = value
 		uf.Set["colors."+key] = true
+	}
+	return problems
+}
+
+func (uf *UserFile) parseProfile(node *yaml.Node) []string {
+	problems, ok := mapping(node, "profiles")
+	if !ok {
+		return problems
+	}
+	bad := func(format string, args ...any) { problems = append(problems, fmt.Sprintf(format, args...)) }
+	seen := map[string]bool{}
+
+	for i := 0; i+1 < len(node.Content); i += 2 {
+		nameNode, settingsNode := node.Content[i], node.Content[i+1]
+		name, line := nameNode.Value, nameNode.Line
+
+		if name == "all" {
+			problems = append(problems, fmt.Sprintf("line %d: \"all\" is built in; pick another profile name", line))
+			continue
+		}
+
+		if seen[name] {
+			problems = append(problems, fmt.Sprintf("line %d: profile %q is defined twice", line, name))
+			continue
+		}
+
+		if more, ok := mapping(settingsNode, "profiles."+name); !ok {
+			problems = append(problems, more...)
+			continue
+		}
+
+		profile := Profile{Name: name}
+
+		for j := 0; j+1 < len(settingsNode.Content); j += 2 {
+			keyNode, valueNode := settingsNode.Content[j], settingsNode.Content[j+1]
+			switch keyNode.Value {
+			case "networks":
+				if valueNode.Kind != yaml.SequenceNode {
+					bad("line %d: profile.%s.networks should be a list, like [slack]", keyNode.Line, name)
+					continue
+				}
+				for _, item := range valueNode.Content {
+					if !slices.Contains(KnownNetworks, item.Value) {
+						bad("line %d: unknown network %q%s", item.Line, item.Value, didYouMean(item.Value, KnownNetworks))
+						continue
+					}
+					if !slices.Contains(profile.Networks, item.Value) {
+						profile.Networks = append(profile.Networks, item.Value)
+					}
+				}
+			default:
+				bad("line %d: unknown profile setting %q%s", keyNode.Line, keyNode.Value, didYouMean(keyNode.Value, []string{"networks"}))
+			}
+		}
+		if len(profile.Networks) == 0 {
+			bad("line %d: profile has no networks %q, so it would show nothing", line, name)
+			continue
+		}
+
+		seen[name] = true
+		uf.Profiles = append(uf.Profiles, profile)
 	}
 	return problems
 }

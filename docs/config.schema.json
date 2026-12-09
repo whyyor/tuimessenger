@@ -421,6 +421,11 @@
           ],
           "type": "string"
         },
+        "profile": {
+          "default": "all",
+          "description": "The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles.",
+          "type": "string"
+        },
         "show_logged_out": {
           "default": false,
           "description": "Show the chats of networks you're logged out of, dimmed, in the chat list and Ctrl+k; they're hidden by default and stay saved either way.",
@@ -451,6 +456,36 @@
           "type": "string"
         }
       },
+      "type": "object"
+    },
+    "profiles": {
+      "additionalProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "networks": {
+            "description": "The networks whose chats it shows.",
+            "items": {
+              "enum": [
+                "whatsapp",
+                "telegram",
+                "slack",
+                "instagram",
+                "facebook",
+                "signal"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "networks"
+        ],
+        "type": "object"
+      },
+      "description": "Profiles: named sets of networks; preferences.profile picks the one to show. \"all\" is built in.",
       "type": "object"
     },
     "theme": {

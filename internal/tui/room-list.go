@@ -236,13 +236,27 @@ func (list *RoomList) IsMuted(roomID id.RoomID) bool {
 	return list.mutedSet()[roomID]
 }
 
-// hiddenNetworks is the rule for leaving a network's chats out of the lists: logged-out networks, unless
-// show_logged_out is on. Never nil, so callers can call it directly.
+// hiddenNetworks is the rule for leaving a network's chats out of the lists: logged-out networks (unless
+// show_logged_out is on) and networks outside the active profile. Never nil, so callers can call it directly.
 func (list *RoomList) hiddenNetworks() func(bridge string) bool {
+	loggedOut := networkLoggedOut
 	if list.parent.config.Preferences.ShowLoggedOut {
-		return func(string) bool { return false }
+		loggedOut = func(string) bool { return false }
 	}
-	return networkLoggedOut
+	// Worked out once here; the returned function runs for every chat in the list.
+	networks, all := list.parent.config.ProfileNetworks()
+	return func(bridge string) bool {
+		switch {
+		case loggedOut(bridge):
+			return true
+		case all:
+			return false
+		case bridge == "":
+			return true // notes to self and bridge bots: only in "all"
+		default:
+			return !slices.Contains(networks, bridge)
+		}
+	}
 }
 
 // UnreadRooms is the hint screen's list: see unreadRooms.
