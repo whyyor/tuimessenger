@@ -77,3 +77,71 @@ func TestProfileFiltersSidebarAndSwitcher(t *testing.T) {
 		t.Errorf("sidebar with Peter's chat open: %v (the open chat stays)", names)
 	}
 }
+
+// The switcher lists All, your profiles in file order, then one per logged-in network (sorted, with its name).
+func TestSwitcherProfiles(t *testing.T) {
+	resetLoggedOut(t)
+	cfg := &config.Config{Profiles: []config.Profile{
+		{Name: "work", Networks: []string{"slack"}},
+		{Name: "personal", Networks: []string{"whatsapp", "signal"}},
+	}}
+	ids := func() (out []string) {
+		for _, e := range switcherProfiles(cfg) {
+			out = append(out, e.ID)
+		}
+		return out
+	}
+
+	// Before the backend says which networks are logged in: no network profiles, rather than guessing.
+	if got := ids(); !slices.Equal(got, []string{"all", "work", "personal"}) {
+		t.Errorf("before the backend answered: %v", got)
+	}
+
+	// Map order is random, so run it a few times: the network part must come out the same, sorted.
+	noteNetworks([]client.Network{
+		{Name: "whatsapp", Logins: []client.NetworkLogin{{ID: "1"}}},
+		{Name: "facebook", Logins: []client.NetworkLogin{{ID: "2"}}},
+		{Name: "telegram"}, // logged out: no network profile
+	})
+	want := []string{"all", "work", "personal", "network:facebook", "network:whatsapp"}
+	for range 20 {
+		if got := ids(); !slices.Equal(got, want) {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+
+	list := switcherProfiles(cfg)
+	if fb := list[3]; fb.Title != networkName("facebook") || !fb.IsNetwork || !slices.Equal(fb.Networks, []string{"facebook"}) {
+		t.Errorf("Messenger's network profile: %+v", fb)
+	}
+	if work := list[1]; work.IsNetwork || work.Title != "work" || !slices.Equal(work.Networks, []string{"slack"}) {
+		t.Errorf("your profile: %+v", work)
+	}
+}
+
+// A network profile whose network is logged out shows every chat instead of an empty list, unless
+// show_logged_out keeps that network's chats on screen anyway.
+func TestNetworkProfileLoggedOutShowsAll(t *testing.T) {
+	resetLoggedOut(t)
+	main := networksMain(t) // "Peter" on WhatsApp, "Nadia" on Messenger
+	main.config.Preferences.Profile = "network:facebook"
+	hidden := func(bridge string) bool { return main.roomList.hiddenNetworks()(bridge) }
+
+	noteNetworks([]client.Network{
+		{Name: "facebook", Logins: []client.NetworkLogin{{ID: "1"}}},
+		{Name: "whatsapp", Logins: []client.NetworkLogin{{ID: "2"}}},
+	})
+	if !hidden("whatsapp") || hidden("facebook") {
+		t.Error("logged in: only Messenger's chats")
+	}
+
+	noteNetworks([]client.Network{{Name: "facebook"}, {Name: "whatsapp", Logins: []client.NetworkLogin{{ID: "2"}}}})
+	if hidden("whatsapp") || hidden("") {
+		t.Error("its network logged out: every chat shows instead of an empty list")
+	}
+
+	main.config.Preferences.ShowLoggedOut = true
+	if hidden("facebook") || !hidden("whatsapp") {
+		t.Error("show_logged_out: the network profile applies again, with Messenger's (dimmed) chats")
+	}
+}

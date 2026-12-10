@@ -19,6 +19,7 @@ package tui
 import (
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/gdamore/tcell/v2"
@@ -245,6 +246,10 @@ func (list *RoomList) hiddenNetworks() func(bridge string) bool {
 	}
 	// Worked out once here; the returned function runs for every chat in the list.
 	networks, all := list.parent.config.ProfileNetworks()
+	active := list.parent.config.Preferences.Profile
+	if name, ok := strings.CutPrefix(active, "network:"); ok && loggedOut(name) {
+		all = true
+	}
 	return func(bridge string) bool {
 		switch {
 		case loggedOut(bridge):
@@ -370,5 +375,4 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 		}
 		writeNameAlias(screen, 3, y, nameMax, room.Name, list.parent.showAlias(room.RoomID), rowStyle, aliasDim(rowStyle))
 	}
-
 }
