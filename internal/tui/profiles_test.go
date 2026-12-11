@@ -1,8 +1,13 @@
 package tui
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/gdamore/tcell/v2"
 
 	"github.com/whyyor/tuimessenger/internal/rpc/client"
 	"github.com/whyyor/tuimessenger/internal/tui/config"
@@ -143,5 +148,87 @@ func TestNetworkProfileLoggedOutShowsAll(t *testing.T) {
 	main.config.Preferences.ShowLoggedOut = true
 	if hidden("facebook") || !hidden("whatsapp") {
 		t.Error("show_logged_out: the network profile applies again, with Messenger's (dimmed) chats")
+	}
+}
+
+// switcherRows is what the switcher shows: headers as "# name", items as "title|detail".
+func switcherRows(p *CommandPalette) (rows []string) {
+	for _, r := range p.rows {
+		if r.item == nil {
+			rows = append(rows, "# "+r.header)
+		} else {
+			rows = append(rows, r.item.title+"|"+r.item.detail)
+		}
+	}
+	return rows
+}
+
+// Ctrl+o lists your profiles and the logged-in networks under their own headers, with the active one marked and
+// selected; Enter switches the profile, saves it and the chat list follows.
+func TestProfileSwitcher(t *testing.T) {
+	resetLoggedOut(t)
+	_, _, _ = fakeToasts(t)
+	main := networksMain(t) // "Peter" on WhatsApp, "Nadia" on Messenger
+	main.config.Dir = t.TempDir()
+	main.config.Profiles = []config.Profile{{Name: "work", Networks: []string{"slack"}}}
+	noteNetworks([]client.Network{
+		{Name: "whatsapp", Logins: []client.NetworkLogin{{ID: "1"}}},
+		{Name: "facebook", Logins: []client.NetworkLogin{{ID: "2"}}},
+	})
+
+	p := NewProfileSwitcher(main)
+	want := []string{
+		"# Profiles",
+		"All|current",
+		"work|" + BridgeIcon("slack"),
+		"# Networks",
+		networkName("facebook") + "|" + BridgeIcon("facebook"),
+		networkName("whatsapp") + "|" + BridgeIcon("whatsapp"),
+	}
+	if got := switcherRows(p); !slices.Equal(got, want) {
+		t.Fatalf("rows:\n%v\nwant:\n%v", got, want)
+	}
+	if p.rows[p.selected].item.title != "All" {
+		t.Errorf("selected %q, want the active profile, All", p.rows[p.selected].item.title)
+	}
+
+	// Enter on WhatsApp: the profile switches and is saved, the scroll resets, only Peter is left in Ctrl+k.
+	main.roomList.scrollOffset = 5
+	for i, r := range p.rows {
+		if r.item != nil && r.item.title == networkName("whatsapp") {
+			p.selected = i
+		}
+	}
+	p.rows[p.selected].item.run()
+	if main.config.Preferences.Profile != "network:whatsapp" || main.roomList.scrollOffset != 0 {
+		t.Errorf("after Enter: profile %q, scroll %d", main.config.Preferences.Profile, main.roomList.scrollOffset)
+	}
+	if got := switcherNames(NewFuzzySearchModal(main, 42, 12)); !slices.Equal(got, []string{"Peter"}) {
+		t.Errorf("Ctrl+k after switching: %v", got)
+	}
+	if data, err := os.ReadFile(filepath.Join(main.config.Dir, "terminal.yaml")); err != nil || !strings.Contains(string(data), "network:whatsapp") {
+		t.Errorf("saved terminal.yaml: %s (%v)", data, err)
+	}
+
+	// Opened again: WhatsApp is now the one marked and selected, and Ctrl+p names it.
+	p = NewProfileSwitcher(main)
+	if sel := p.rows[p.selected].item; sel.title != networkName("whatsapp") || !strings.HasPrefix(sel.detail, "current") {
+		t.Errorf("reopened: selected %+v", sel)
+	}
+	if !slices.ContainsFunc((&CommandPalette{parent: main}).commandItems(), func(i *paletteItem) bool {
+		return i.title == "Profile: "+networkName("whatsapp")
+	}) {
+		t.Error("Ctrl+p should list the active profile")
+	}
+}
+
+// Ctrl+o opens the switcher.
+func TestCtrlOOpensProfileSwitcher(t *testing.T) {
+	resetLoggedOut(t)
+	main := networksMain(t)
+	main.config.LoadKeybindings()
+	main.OnKeyEvent(tcell.NewEventKey(tcell.KeyCtrlO, 0, tcell.ModCtrl))
+	if p, ok := main.modal.(*CommandPalette); !ok || p.title != " \uf0b0 Profiles " {
+		t.Errorf("modal after Ctrl+o: %T", main.modal)
 	}
 }

@@ -108,6 +108,8 @@ func (p *CommandPalette) commandItems() []*paletteItem {
 	items := []*paletteItem{
 		cmd("Search chats", keyHint(main, "search_rooms"), func() { view.ShowModal(NewFuzzySearchModal(view, 60, 18)) }).
 			with("find open switch go to conversation"),
+		cmd("Profile: "+activeProfileTitle(view), keyHint(main, "switch_profile"), func() { view.ShowModal(NewProfileSwitcher(view)) }).
+			with("filter work personal networks show only"),
 		cmd("Keys and commands (help)", keyHint(main, "help"), view.ShowHelp).with("shortcuts keybindings hotkeys"),
 		cmd("Networks", "log in, log out, Telegram keys", view.OpenNetworks).with(networksKeywords),
 		cmd("Resync with server", keyHint(main, "resync"), func() { go view.parent.Resync() }).with("refresh reload sync"),

@@ -235,6 +235,7 @@
           "additionalProperties": {
             "enum": [
               "search_rooms",
+              "switch_profile",
               "command_palette",
               "help",
               "next_room",

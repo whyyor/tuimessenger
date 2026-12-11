@@ -281,6 +281,7 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 | Action | Default keys | What it does |
 |---|---|---|
 | `search_rooms` | `Alt+k`, `Ctrl+k` | Jump to a chat |
+| `switch_profile` | `Ctrl+o` | Switch profile: which chats are listed |
 | `command_palette` | `Ctrl+p` | Command palette: every command, chat and key |
 | `help` | `F1` | Show every key and command |
 | `next_room` | `Alt+Down`, `Ctrl+Down` | Next chat |
