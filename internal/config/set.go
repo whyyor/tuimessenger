@@ -36,11 +36,81 @@ func SetStrings(path, section, key string, values []string) error {
 }
 
 func setScalar(path, section, key string, val *yaml.Node) error {
+	return editFile(path, func(root *yaml.Node) error {
+		sec := root
+		if section != "" {
+			var err error
+			if sec, err = mapping(sec, section); err != nil {
+				return err
+			}
+		}
+		setKey(sec, key, val)
+		return nil
+	})
+}
+
+// SetStringsAt sets the list at a nested key (e.g. profiles, work, networks), creating the sections on the way;
+// written on one line ([a, b]). Everything else in the file stays as it was, comments included.
+func SetStringsAt(path string, keys []string, values []string) error {
+	list := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}
+	for _, v := range values {
+		list.Content = append(list.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: v})
+	}
+	return editFile(path, func(root *yaml.Node) error {
+		sec, err := mappingAt(root, keys[:len(keys)-1])
+		if err != nil {
+			return err
+		}
+		setKey(sec, keys[len(keys)-1], list)
+		return nil
+	})
+}
+
+// RenameKey renames the last of keys in its section, keeping its value, place and comments. A missing key is no error.
+func RenameKey(path string, keys []string, newName string) error {
+	return editFile(path, func(root *yaml.Node) error {
+		sec, err := mappingAt(root, keys[:len(keys)-1])
+		if err != nil {
+			return err
+		}
+		if i := keyIndex(sec, keys[len(keys)-1]); i >= 0 {
+			sec.Content[i].Value = newName
+		}
+		return nil
+	})
+}
+
+// DeleteKey removes the last of keys and its value; a section left empty is removed too. A missing key is no error.
+func DeleteKey(path string, keys []string) error {
+	return editFile(path, func(root *yaml.Node) error {
+		parents := []*yaml.Node{root}
+		for _, key := range keys[:len(keys)-1] {
+			i := keyIndex(parents[len(parents)-1], key)
+			if i < 0 || parents[len(parents)-1].Content[i+1].Kind != yaml.MappingNode {
+				return nil
+			}
+			parents = append(parents, parents[len(parents)-1].Content[i+1])
+		}
+		for depth := len(keys) - 1; depth >= 0; depth-- {
+			sec := parents[depth]
+			if i := keyIndex(sec, keys[depth]); i >= 0 {
+				sec.Content = append(sec.Content[:i], sec.Content[i+2:]...)
+			}
+			if depth == 0 || len(sec.Content) > 0 {
+				break
+			}
+		}
+		return nil
+	})
+}
+
+// editFile reads a YAML file as nodes (a missing or empty one as an empty mapping), lets edit change them and
+// writes the result atomically. yaml.Node keeps the file's structure and comments, unlike decoding into a struct.
+func editFile(path string, edit func(root *yaml.Node) error) error {
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	// yaml.Node keeps the file's structure and comments, unlike decoding into the Config struct.
 	var doc yaml.Node
 	if len(bytes.TrimSpace(data)) > 0 {
 		if err = yaml.Unmarshal(data, &doc); err != nil {
@@ -50,19 +120,11 @@ func setScalar(path, section, key string, val *yaml.Node) error {
 	if doc.Kind == 0 {
 		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode}}}
 	}
-	sec := doc.Content[0]
-	if section != "" {
-		if sec, err = mapping(sec, section); err != nil {
-			return err
-		}
-	} else if sec.Kind != yaml.MappingNode {
+	if doc.Content[0].Kind != yaml.MappingNode {
 		return errors.New("config.yaml isn't a list of settings")
 	}
-	if i := keyIndex(sec, key); i >= 0 {
-		val.HeadComment, val.LineComment = sec.Content[i+1].HeadComment, sec.Content[i+1].LineComment
-		sec.Content[i+1] = val
-	} else {
-		sec.Content = append(sec.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, val)
+	if err = edit(doc.Content[0]); err != nil {
+		return err
 	}
 
 	var buf bytes.Buffer
@@ -79,6 +141,28 @@ func setScalar(path, section, key string, val *yaml.Node) error {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// setKey sets key in a mapping, keeping the old value's comments, or adds it at the end.
+func setKey(sec *yaml.Node, key string, val *yaml.Node) {
+	if i := keyIndex(sec, key); i >= 0 {
+		val.HeadComment, val.LineComment = sec.Content[i+1].HeadComment, sec.Content[i+1].LineComment
+		sec.Content[i+1] = val
+	} else {
+		sec.Content = append(sec.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, val)
+	}
+}
+
+// mappingAt walks (and creates) nested sections, e.g. profiles → work.
+func mappingAt(root *yaml.Node, keys []string) (*yaml.Node, error) {
+	sec := root
+	for _, key := range keys {
+		var err error
+		if sec, err = mapping(sec, key); err != nil {
+			return nil, err
+		}
+	}
+	return sec, nil
 }
 
 // mapping returns the map under key in parent, creating it (or filling an empty "key:") if needed.

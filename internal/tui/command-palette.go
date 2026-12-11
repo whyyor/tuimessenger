@@ -110,6 +110,8 @@ func (p *CommandPalette) commandItems() []*paletteItem {
 			with("find open switch go to conversation"),
 		cmd("Profile: "+activeProfileTitle(view), keyHint(main, "switch_profile"), func() { view.ShowModal(NewProfileSwitcher(view)) }).
 			with("filter work personal networks show only"),
+		cmd("New profile", "show only some networks' chats", func() { view.ShowModal(NewProfileEditor(view, nil)) }).
+			with("create add profile filter work"),
 		cmd("Keys and commands (help)", keyHint(main, "help"), view.ShowHelp).with("shortcuts keybindings hotkeys"),
 		cmd("Networks", "log in, log out, Telegram keys", view.OpenNetworks).with(networksKeywords),
 		cmd("Resync with server", keyHint(main, "resync"), func() { go view.parent.Resync() }).with("refresh reload sync"),
