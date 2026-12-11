@@ -182,20 +182,17 @@ func (list *RoomList) OnMouseEvent(event mauview.MouseEvent) bool {
 		return true
 	case tcell.Button1:
 		_, y := event.Position()
-		if list.panels() {
-			y-- // the title row
-		}
-		if y < 0 {
+		if y < list.headerRows() {
+			if list.profileShown() {
+				list.parent.ShowModal(NewProfileSwitcher(list.parent)) // the profile's name: switch it
+				return true
+			}
 			return false
 		}
-		list.lock.RLock()
-		defer list.lock.RUnlock()
-		y += list.scrollOffset
-		if y >= len(list.rooms) {
-			return false
+		if roomID, ok := list.roomAt(y); ok {
+			list.parent.SwitchRoom(roomID)
+			return true
 		}
-		list.parent.SwitchRoom(list.rooms[y].RoomID)
-		return true
 	}
 	return false
 }
@@ -240,12 +237,18 @@ func (list *RoomList) IsMuted(roomID id.RoomID) bool {
 // hiddenNetworks is the rule for leaving a network's chats out of the lists: logged-out networks (unless
 // show_logged_out is on) and networks outside the active profile. Never nil, so callers can call it directly.
 func (list *RoomList) hiddenNetworks() func(bridge string) bool {
+	return list.hiddenNetworksFor(true)
+}
+
+// hiddenNetworksFor is hiddenNetworks, without the profile when withProfile is false (Ctrl+k's "all chats").
+func (list *RoomList) hiddenNetworksFor(withProfile bool) func(bridge string) bool {
 	loggedOut := networkLoggedOut
 	if list.parent.config.Preferences.ShowLoggedOut {
 		loggedOut = func(string) bool { return false }
 	}
 	// Worked out once here; the returned function runs for every chat in the list.
 	networks, all := list.parent.config.ProfileNetworks()
+	all = all || !withProfile
 	active := list.parent.config.Preferences.Profile
 	if name, ok := strings.CutPrefix(active, "network:"); ok && loggedOut(name) {
 		all = true
@@ -284,13 +287,27 @@ func unreadRooms(rooms []*store.RoomListEntry, muted map[id.RoomID]bool) []*stor
 }
 
 func (list *RoomList) Draw(screen mauview.Screen) {
+	profile := ""
+	if list.profileShown() {
+		profile = activeProfileTitle(list.parent)
+	}
 	if list.panels() {
 		// A panel with its title on the first row; its right column is left
 		// to the screen as the gap before the chat.
 		w, h := screen.Size()
 		paintBackground(screen, 0, 0, w-1, h, ColorPane)
-		drawPanelTitle(screen, 1, 0, w-2, "Chats", ColorStatusText)
+		title := "Chats"
+		if profile != "" {
+			title += " · " + profile
+		}
+		drawPanelTitle(screen, 1, 0, w-2, title, ColorStatusText)
 		screen = &mauview.ProxyScreen{Parent: screen, OffsetY: 1, Width: max(w-1, 0), Height: max(h-1, 0)}
+	} else if profile != "" {
+		// The active profile on its own row, so a filtered list never looks like missing chats.
+		w, h := screen.Size()
+		widget.WriteLine(screen, mauview.AlignLeft, profileIcon+" "+profile, 1, 0, max(w-1, 0),
+			tcell.StyleDefault.Foreground(ColorStatusText))
+		screen = &mauview.ProxyScreen{Parent: screen, OffsetY: 1, Width: w, Height: max(h-1, 0)}
 	}
 	list.lock.Lock()
 	list.rooms = applyLocalSeen(list.parent.matrix, listedRooms(list.parent.matrix.ReversedRoomList.Current(), list.selected, list.hiddenNetworks()))
@@ -375,4 +392,30 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 		}
 		writeNameAlias(screen, 3, y, nameMax, room.Name, list.parent.showAlias(room.RoomID), rowStyle, aliasDim(rowStyle))
 	}
+}
+
+// profileShown says whether a profile other than All is active, so the list names it.
+func (list *RoomList) profileShown() bool {
+	return activeProfileTitle(list.parent) != "All"
+}
+
+// headerRows are the rows above the chats: the panels title (which then names the profile too), or the profile's
+// own row. Draw and OnMouseEvent both use it, so a click always lands on the chat drawn there.
+func (list *RoomList) headerRows() int {
+	if list.panels() || list.profileShown() {
+		return 1
+	}
+	return 0
+}
+
+// roomAt is the chat drawn on screen row y of the list (header rows included in y).
+func (list *RoomList) roomAt(y int) (id.RoomID, bool) {
+	y -= list.headerRows()
+	list.lock.RLock()
+	defer list.lock.RUnlock()
+	y += list.scrollOffset
+	if y < list.scrollOffset || y >= len(list.rooms) {
+		return "", false
+	}
+	return list.rooms[y].RoomID, true
 }

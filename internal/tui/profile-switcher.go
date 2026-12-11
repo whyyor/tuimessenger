@@ -2,9 +2,12 @@ package tui
 
 import "strings"
 
+// profileIcon marks profiles: the switcher's title, the chat list's profile row, Ctrl+k's title.
+const profileIcon = "\uf0b0"
+
 // NewProfileSwitcher is Ctrl+o: pick which chats are listed. Your profiles, then one per logged-in network.
 func NewProfileSwitcher(view *MainView) *CommandPalette {
-	p := &CommandPalette{parent: view, grouped: true, title: " \uf0b0 Profiles ", hint: "⏎ switch  esc cancel"}
+	p := &CommandPalette{parent: view, grouped: true, title: " " + profileIcon + " Profiles ", hint: "⏎ switch  esc cancel"}
 	active := view.config.Preferences.Profile
 	if active == "" {
 		active = "all"

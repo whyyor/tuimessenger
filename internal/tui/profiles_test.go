@@ -232,3 +232,85 @@ func TestCtrlOOpensProfileSwitcher(t *testing.T) {
 		t.Errorf("modal after Ctrl+o: %T", main.modal)
 	}
 }
+
+// drawList draws the chat list on a 30×8 screen and returns its rows.
+func drawList(main *MainView) []string {
+	sim := tcell.NewSimulationScreen("")
+	_ = sim.Init()
+	sim.SetSize(30, 8)
+	main.roomList.Draw(sim)
+	return screenText(sim, 30, 8)
+}
+
+// With a profile active, the chat list names it on its first row (in panels, in the title) and clicks still land
+// on the chat drawn there; with All nothing changes.
+func TestChatListShowsProfile(t *testing.T) {
+	resetLoggedOut(t)
+	main := networksMain(t) // "Peter" on WhatsApp, "Nadia" on Messenger
+	main.config.Profiles = []config.Profile{{Name: "work", Networks: []string{"whatsapp"}}}
+
+	rows := drawList(main)
+	if main.roomList.headerRows() != 0 || strings.Contains(strings.Join(rows, "\n"), "work") {
+		t.Errorf("All: no profile row\n%s", strings.Join(rows, "\n"))
+	}
+
+	main.config.Preferences.Profile = "work"
+	rows = drawList(main)
+	if !strings.Contains(rows[0], profileIcon+" work") || !strings.Contains(rows[1], "Peter") {
+		t.Errorf("profile row, then the chats:\n%s", strings.Join(rows, "\n"))
+	}
+	if _, ok := main.roomList.roomAt(0); ok {
+		t.Error("the profile row isn't a chat")
+	}
+	if roomID, ok := main.roomList.roomAt(1); !ok || roomID != "!wa:x" {
+		t.Errorf("row 1 is Peter's chat, got %q", roomID)
+	}
+	if _, ok := main.roomList.roomAt(2); ok {
+		t.Error("below the last chat is no chat")
+	}
+
+	// Panels: the title names it, so there's still one header row.
+	main.config.Preferences.EnablePanels = true
+	rows = drawList(main)
+	if !strings.Contains(rows[0], "Chats · work") || main.roomList.headerRows() != 1 {
+		t.Errorf("panels title:\n%s", strings.Join(rows, "\n"))
+	}
+	if roomID, ok := main.roomList.roomAt(1); !ok || roomID != "!wa:x" {
+		t.Errorf("panels: row 1 is Peter's chat, got %q", roomID)
+	}
+}
+
+// Ctrl+k names the profile; Ctrl+o in it searches every chat this time, and again goes back; typing is kept.
+func TestSwitcherSearchesEverything(t *testing.T) {
+	resetLoggedOut(t)
+	main := networksMain(t)
+	main.config.LoadKeybindings()
+	main.config.Profiles = []config.Profile{{Name: "work", Networks: []string{"whatsapp"}}}
+	main.config.Preferences.Profile = "work"
+	ctrlO := tcell.NewEventKey(tcell.KeyCtrlO, 0, tcell.ModCtrl)
+
+	fs := NewFuzzySearchModal(main, 60, 12)
+	if !slices.Equal(switcherNames(fs), []string{"Peter"}) || !strings.Contains(fs.frame.title, "work") {
+		t.Fatalf("profile: %v, title %q", switcherNames(fs), fs.frame.title)
+	}
+	fs.search.SetText("a") // matches Nadia, not Peter
+	fs.OnKeyEvent(ctrlO)
+	if !slices.Equal(switcherNames(fs), []string{"Nadia"}) || !strings.Contains(fs.frame.title, "All chats") {
+		t.Errorf("everything, typing kept: %v, title %q", switcherNames(fs), fs.frame.title)
+	}
+	fs.OnKeyEvent(ctrlO)
+	if len(switcherNames(fs)) != 0 || strings.Contains(fs.frame.title, "All chats") {
+		t.Errorf("back to the profile: %v, title %q", switcherNames(fs), fs.frame.title)
+	}
+	if main.config.Preferences.Profile != "work" {
+		t.Error("widening one search doesn't change the profile")
+	}
+
+	// No profile: the plain title, and Ctrl+o changes nothing.
+	main.config.Preferences.Profile = ""
+	fs = NewFuzzySearchModal(main, 60, 12)
+	fs.OnKeyEvent(ctrlO)
+	if fs.everything || fs.frame.title != " \uf086 Chats " || len(switcherNames(fs)) != 2 {
+		t.Errorf("All: title %q, %v", fs.frame.title, switcherNames(fs))
+	}
+}
