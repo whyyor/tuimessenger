@@ -12,6 +12,7 @@ type Action struct {
 var Actions = map[string][]Action{
 	"main": {
 		{"search_rooms", "Jump to a chat"},
+		{"switch_profile", "Switch profile: which chats are listed"},
 		{"command_palette", "Command palette: every command, chat and key"},
 		{"help", "Show every key and command"},
 		{"next_room", "Next chat"},

@@ -12,6 +12,7 @@ main:
     'Ctrl+p': command_palette
     'Alt+u': mark_unread
     'Ctrl+b': toggle_members
+    'Ctrl+o': switch_profile
     'Alt+Down': next_room
     'Alt+Up': prev_room
     'Alt+k':  search_rooms

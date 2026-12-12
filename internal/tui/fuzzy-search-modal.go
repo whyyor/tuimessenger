@@ -51,6 +51,10 @@ type FuzzySearchModal struct {
 
 	parent *MainView
 
+	// everything lists every chat for this search, not only the active profile's (Ctrl+o in Ctrl+k).
+	everything bool
+	frame      *panelFrame
+
 	// The centred box and the size it wants; Draw fits it to the screen.
 	center       *mauview.Centerer
 	wantW, wantH int
@@ -58,23 +62,7 @@ type FuzzySearchModal struct {
 
 func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearchModal {
 	fs := &FuzzySearchModal{parent: mainView}
-	hidden := mainView.roomList.hiddenNetworks()
-	// Skip the open chat and chats of logged-out networks; a new slice, as the store owns the old one.
-	for _, room := range applyLocalSeen(mainView.matrix, mainView.matrix.ReversedRoomList.Current()) {
-		if (mainView.currentRoom == nil || room.RoomID != mainView.currentRoom.Room.ID) && !hidden(room.Bridge) {
-			fs.roomList = append(fs.roomList, room)
-		}
-	}
-	fs.roomTitles = make([]string, len(fs.roomList))
-	fs.roomLower = make([]string, len(fs.roomList))
-	fs.roomRecency = make([]time.Time, len(fs.roomList))
-	fs.roomAliases = make([]string, len(fs.roomList))
-	for i, room := range fs.roomList {
-		fs.roomTitles[i] = room.Name
-		fs.roomLower[i] = strings.ToLower(room.Name)
-		fs.roomAliases[i] = strings.ToLower(aliasOf(mainView.matrix, room.RoomID))
-		fs.roomRecency[i] = room.SortingTimestamp
-	}
+	fs.loadRooms()
 
 	fs.results = &fuzzyResultsView{parent: fs}
 	fs.search = mauview.NewInputArea().
@@ -103,7 +91,8 @@ func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearch
 
 	// A solid borderless panel with a centred pill title; the borderless box
 	// only keeps "click outside closes".
-	fs.container = mauview.NewBox(&panelFrame{inner: flex, title: " \uf086 Chats "}).
+	fs.frame = &panelFrame{inner: flex, title: fs.title()}
+	fs.container = mauview.NewBox(fs.frame).
 		SetBorder(false).
 		SetBlurCaptureFunc(func() bool {
 			fs.parent.HideModal()
@@ -118,6 +107,49 @@ func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearch
 	fs.changeHandler("")
 
 	return fs
+}
+
+// loadRooms lists the chats to search: not the open one, not logged-out networks', and only the active profile's
+// unless everything is on. A new slice, as the store owns the old one.
+func (fs *FuzzySearchModal) loadRooms() {
+	mainView := fs.parent
+	hidden := mainView.roomList.hiddenNetworksFor(!fs.everything)
+	fs.roomList = nil
+	for _, room := range applyLocalSeen(mainView.matrix, mainView.matrix.ReversedRoomList.Current()) {
+		if (mainView.currentRoom == nil || room.RoomID != mainView.currentRoom.Room.ID) && !hidden(room.Bridge) {
+			fs.roomList = append(fs.roomList, room)
+		}
+	}
+	fs.roomTitles = make([]string, len(fs.roomList))
+	fs.roomLower = make([]string, len(fs.roomList))
+	fs.roomRecency = make([]time.Time, len(fs.roomList))
+	fs.roomAliases = make([]string, len(fs.roomList))
+	for i, room := range fs.roomList {
+		fs.roomTitles[i] = room.Name
+		fs.roomLower[i] = strings.ToLower(room.Name)
+		fs.roomAliases[i] = strings.ToLower(aliasOf(mainView.matrix, room.RoomID))
+		fs.roomRecency[i] = room.SortingTimestamp
+	}
+}
+
+// title is the pill on top: the active profile, and the key that searches every chat instead (or back).
+func (fs *FuzzySearchModal) title() string {
+	if !fs.parent.roomList.profileShown() {
+		return " \uf086 Chats "
+	}
+	key := keyHint(fs.parent.config.Keybindings.Main, "switch_profile")
+	if fs.everything {
+		return " \uf086 All chats · " + key + " " + activeProfileTitle(fs.parent) + " "
+	}
+	return " \uf086 Chats · " + activeProfileTitle(fs.parent) + " · " + key + " all "
+}
+
+// toggleEverything switches this search between the active profile's chats and every chat; typing is kept.
+func (fs *FuzzySearchModal) toggleEverything() {
+	fs.everything = !fs.everything
+	fs.loadRooms()
+	fs.frame.title = fs.title()
+	fs.changeHandler(fs.search.GetText())
 }
 
 // Draw centres the box at its wanted size, shrunk to fit small screens.
@@ -183,6 +215,13 @@ func (fs *FuzzySearchModal) OnKeyEvent(event mauview.KeyEvent) bool {
 		Key: event.Key(),
 		Ch:  event.Rune(),
 		Mod: event.Modifiers(),
+	}
+	// The profile key searches every chat this time (and back); with no profile active there's nothing to widen.
+	if fs.parent.config.Keybindings.Main[keyOf(event)] == "switch_profile" { // keyOf: control keys as the tables store them
+		if fs.parent.roomList.profileShown() {
+			fs.toggleEverything()
+		}
+		return true
 	}
 	switch fs.parent.config.Keybindings.Modal[kb] {
 	case "cancel":

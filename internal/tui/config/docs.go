@@ -66,6 +66,19 @@ func Schema() []byte {
 			},
 		}
 	}
+	top["profiles"] = map[string]any{
+		"type":        "object",
+		"description": "Profiles: named sets of networks; preferences.profile picks the one to show. \"all\" is built in.",
+		"additionalProperties": map[string]any{
+			"type": "object", "additionalProperties": false, "required": []string{"networks"},
+			"properties": map[string]any{
+				"networks": map[string]any{
+					"type": "array", "minItems": 1, "uniqueItems": true, "description": "The networks whose chats it shows.",
+					"items": map[string]any{"type": "string", "enum": KnownNetworks},
+				},
+			},
+		},
+	}
 	top["preferences"] = obj("Preferences; they win over the ones Ctrl+p saves.", prefs)
 	top["colors"] = obj(`Colours ("#rrggbb", a name, or default for the terminal's own); they win over the theme's.`, colors)
 	top["keybindings"] = obj("Keys, over the defaults. F1 (or Ctrl+p → Keys and commands) shows them all.", keys)
@@ -104,11 +117,21 @@ func OptionsMarkdown() string {
 	b.WriteString("\n### `preferences`\n\n| Preference | Default | Values | Description |\n|---|---|---|---|\n")
 	for _, o := range PreferenceOptions() {
 		values := "`true`, `false`"
-		if o.Type != "boolean" {
+		switch {
+		case o.Type == "boolean":
+		case len(o.Enum) > 0:
 			values = "`" + strings.Join(o.Enum, "`, `") + "`"
+		case o.Key == "profile":
+			values = "`all` or a name from [`profiles`](#profiles)"
+		default:
+			values = "text"
 		}
 		fmt.Fprintf(&b, "| `%s` | `%s` | %s | %s |\n", o.Key, o.Default, values, cell(o.Doc))
 	}
+	b.WriteString("\n### `profiles`\n\nNamed sets of networks: while one is active (`preferences.profile`), only the chats of its " +
+		"networks are listed in the chat list and Ctrl+k. The chat you have open always stays. `all` is built in and shows " +
+		"every chat.\n\n```yaml\nprofiles:\n  work: {networks: [slack]}\n  personal: {networks: [whatsapp, telegram, signal]}\n```\n\n" +
+		"Networks: `" + strings.Join(KnownNetworks, "`, `") + "` (`facebook` is Messenger).\n")
 	b.WriteString("\n### `colors`\n\nThe defaults are the `tuimessenger` theme's. A colour marked *follows* takes the other colour's value when " +
 		"neither the theme nor you set it.\n\n| Colour | Default | Description |\n|---|---|---|\n")
 	for _, c := range ColorOptions {
