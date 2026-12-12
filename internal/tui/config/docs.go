@@ -130,7 +130,8 @@ func OptionsMarkdown() string {
 	}
 	b.WriteString("\n### `profiles`\n\nNamed sets of networks: while one is active (`preferences.profile`), only the chats of its " +
 		"networks are listed in the chat list and Ctrl+k. The chat you have open always stays. `all` is built in and shows " +
-		"every chat.\n\n```yaml\nprofiles:\n  work: {networks: [slack]}\n  personal: {networks: [whatsapp, telegram, signal]}\n```\n\n" +
+		"every chat. Create, edit (Ctrl+e) and delete (Ctrl+d) them from the Ctrl+o switcher too; it writes this section " +
+		"for you, comments kept.\n\n```yaml\nprofiles:\n  work: {networks: [slack]}\n  personal: {networks: [whatsapp, telegram, signal]}\n```\n\n" +
 		"Networks: `" + strings.Join(KnownNetworks, "`, `") + "` (`facebook` is Messenger).\n")
 	b.WriteString("\n### `colors`\n\nThe defaults are the `tuimessenger` theme's. A colour marked *follows* takes the other colour's value when " +
 		"neither the theme nor you set it.\n\n| Colour | Default | Description |\n|---|---|---|\n")

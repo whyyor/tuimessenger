@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/mattn/go-runewidth"
 
 	"github.com/whyyor/tuimessenger/internal/rpc/client"
 	"github.com/whyyor/tuimessenger/internal/tui/config"
@@ -181,6 +182,7 @@ func TestProfileSwitcher(t *testing.T) {
 		"# Profiles",
 		"All|current",
 		"work|" + BridgeIcon("slack"),
+		"+ New profile|name it, tick networks",
 		"# Networks",
 		networkName("facebook") + "|" + BridgeIcon("facebook"),
 		networkName("whatsapp") + "|" + BridgeIcon("whatsapp"),
@@ -312,5 +314,160 @@ func TestSwitcherSearchesEverything(t *testing.T) {
 	fs.OnKeyEvent(ctrlO)
 	if fs.everything || fs.frame.title != " \uf086 Chats " || len(switcherNames(fs)) != 2 {
 		t.Errorf("All: title %q, %v", fs.frame.title, switcherNames(fs))
+	}
+}
+
+// editorMain is a main view whose profiles are written to a temporary tuimessenger.yaml.
+func editorMain(t *testing.T, yaml string) (*MainView, string) {
+	t.Helper()
+	resetLoggedOut(t)
+	_, _, _ = fakeToasts(t)
+	main := networksMain(t)
+	main.config.Dir = t.TempDir()
+	main.config.LoadKeybindings()
+	path := filepath.Join(t.TempDir(), "tuimessenger.yaml")
+	if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	old := profileFile
+	profileFile = func() string { return path }
+	t.Cleanup(func() { profileFile = old })
+	return main, path
+}
+
+func typeKeys(e *ProfileEditor, keys ...any) {
+	for _, k := range keys {
+		switch k := k.(type) {
+		case string:
+			for _, r := range k {
+				e.OnKeyEvent(tcell.NewEventKey(tcell.KeyRune, r, 0))
+			}
+		case tcell.Key:
+			e.OnKeyEvent(tcell.NewEventKey(k, 0, 0))
+		}
+	}
+}
+
+// A new profile: type its name, tick networks with Space, Enter writes it into tuimessenger.yaml (comments kept)
+// and switches to it.
+func TestProfileEditorCreates(t *testing.T) {
+	main, path := editorMain(t, "# mine\ntheme: tokyonight\n")
+	e := NewProfileEditor(main, nil)
+	main.ShowModal(e)
+
+	typeKeys(e, tcell.KeyEnter)
+	if e.err != "Give it a name" {
+		t.Errorf("no name: %q", e.err)
+	}
+	typeKeys(e, "family", tcell.KeyEnter)
+	if !strings.Contains(e.err, "Tick at least one") {
+		t.Errorf("no network: %q", e.err)
+	}
+	// The cursor starts on the first network (WhatsApp); Space ticks it, Down + Space ticks Telegram.
+	typeKeys(e, " ", tcell.KeyDown, " ", tcell.KeyEnter)
+	if e.err != "" || main.modal != nil {
+		t.Fatalf("saving: err %q, modal %T", e.err, main.modal)
+	}
+	p := main.config.FindProfile("family")
+	if p == nil || !slices.Equal(p.Networks, []string{"whatsapp", "telegram"}) || main.config.Preferences.Profile != "family" {
+		t.Errorf("in memory: %+v, active %q", p, main.config.Preferences.Profile)
+	}
+	data, _ := os.ReadFile(path)
+	if got := string(data); !strings.Contains(got, "# mine") || !strings.Contains(got, "networks: [whatsapp, telegram]") {
+		t.Errorf("tuimessenger.yaml:\n%s", got)
+	}
+	// What was written reads back as the same profile.
+	uf, problems := config.ParseUserFile(data, t.TempDir())
+	if len(problems) > 0 || len(uf.Profiles) != 1 || uf.Profiles[0].Name != "family" {
+		t.Errorf("parsed back: %+v %v", uf.Profiles, problems)
+	}
+}
+
+// Names are checked before saving.
+func TestProfileNameProblem(t *testing.T) {
+	cfg := &config.Config{Profiles: []config.Profile{{Name: "work", Networks: []string{"slack"}}}}
+	for name, want := range map[string]string{
+		"":     "Give it a name",
+		"All":  "built in",
+		"a b":  "No spaces",
+		"x:y":  "No spaces",
+		"work": "already a profile",
+		"play": "",
+	} {
+		if got := profileNameProblem(cfg, name, ""); (want == "") != (got == "") || !strings.Contains(got, want) {
+			t.Errorf("%q: %q, want %q", name, got, want)
+		}
+	}
+	if got := profileNameProblem(cfg, "work", "work"); got != "" {
+		t.Errorf("keeping its own name while editing: %q", got)
+	}
+}
+
+// Editing renames in place (comments kept) and the active profile follows; deleting the active one shows All.
+func TestProfileEditAndDelete(t *testing.T) {
+	main, path := editorMain(t, "profiles:\n  # day job\n  work: {networks: [slack]}\n  family: {networks: [whatsapp]}\n")
+	main.config.Profiles = []config.Profile{{Name: "work", Networks: []string{"slack"}}, {Name: "family", Networks: []string{"whatsapp"}}}
+	main.config.Preferences.Profile = "work"
+
+	// Ctrl+e in the switcher, on work, opens it in the editor; on All nothing happens.
+	sw := NewProfileSwitcher(main)
+	main.ShowModal(sw)
+	for i, r := range sw.rows {
+		if r.item != nil && r.item.title == "All" {
+			sw.selected = i
+		}
+	}
+	sw.OnKeyEvent(tcell.NewEventKey(tcell.KeyCtrlE, 0, tcell.ModCtrl))
+	if main.modal != sw {
+		t.Errorf("Ctrl+e on All: %T", main.modal)
+	}
+	for i, r := range sw.rows {
+		if r.item != nil && r.item.title == "work" {
+			sw.selected = i
+		}
+	}
+	sw.OnKeyEvent(tcell.NewEventKey(tcell.KeyCtrlE, 0, tcell.ModCtrl))
+	e, ok := main.modal.(*ProfileEditor)
+	if !ok || string(e.name) != "work" || !e.chosen["slack"] {
+		t.Fatalf("Ctrl+e on work: %T %+v", main.modal, e)
+	}
+
+	// Rename to office: Backspace ×4, type; the active profile follows; the file keeps place and comment.
+	typeKeys(e, tcell.KeyBackspace2, tcell.KeyBackspace2, tcell.KeyBackspace2, tcell.KeyBackspace2, "office", tcell.KeyEnter)
+	if e.err != "" || main.config.FindProfile("work") != nil || main.config.Profiles[0].Name != "office" || main.config.Preferences.Profile != "office" {
+		t.Fatalf("renamed: err %q, profiles %+v, active %q", e.err, main.config.Profiles, main.config.Preferences.Profile)
+	}
+	data, _ := os.ReadFile(path)
+	if got := string(data); !strings.Contains(got, "# day job") || strings.Contains(got, "work:") || strings.Index(got, "office") > strings.Index(got, "family") {
+		t.Errorf("file after rename:\n%s", got)
+	}
+
+	if err := main.deleteProfile("office"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(path)
+	if main.config.FindProfile("office") != nil || main.config.Preferences.Profile != "all" || strings.Contains(string(data), "office") {
+		t.Errorf("deleted the active one: profiles %+v, active %q, file:\n%s", main.config.Profiles, main.config.Preferences.Profile, data)
+	}
+}
+
+// The name row shows what you typed as is; only a name too long for the row loses its start, marked with "…".
+func TestProfileEditorNameRow(t *testing.T) {
+	if got := fitNameLeft("work▏", 20); got != "work▏" {
+		t.Errorf("short name: %q", got)
+	}
+	if got := fitNameLeft("abcdefghij▏", 6); got != "…ghij▏" || runewidth.StringWidth(got) != 6 {
+		t.Errorf("long name: %q", got)
+	}
+	main, _ := editorMain(t, "")
+	e := NewProfileEditor(main, nil)
+	typeKeys(e, "work")
+	sim := tcell.NewSimulationScreen("")
+	_ = sim.Init()
+	sim.SetSize(60, 20)
+	e.Draw(sim)
+	screen := strings.Join(screenText(sim, 60, 20), "\n")
+	if !strings.Contains(screen, "Name  work▏") || strings.Contains(screen, "…work") {
+		t.Errorf("name row:\n%s", screen)
 	}
 }

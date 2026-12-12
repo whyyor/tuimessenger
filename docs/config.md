@@ -215,7 +215,7 @@ Generated from tuimessenger's code, so it's always complete.
 
 ### `profiles`
 
-Named sets of networks: while one is active (`preferences.profile`), only the chats of its networks are listed in the chat list and Ctrl+k. The chat you have open always stays. `all` is built in and shows every chat.
+Named sets of networks: while one is active (`preferences.profile`), only the chats of its networks are listed in the chat list and Ctrl+k. The chat you have open always stays. `all` is built in and shows every chat. Create, edit (Ctrl+e) and delete (Ctrl+d) them from the Ctrl+o switcher too; it writes this section for you, comments kept.
 
 ```yaml
 profiles:
