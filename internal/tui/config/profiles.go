@@ -6,8 +6,9 @@ import "strings"
 
 // Profile is a named set of networks: while it's active, only their chats are listed.
 type Profile struct {
-	Name     string
-	Networks []string
+	Name       string
+	Networks   []string
+	MuteOthers bool // while this profile is active, no notifications from chats outside it
 }
 
 // KnownNetworks are the network names a profile may list; add new networks here too (tui can't be imported here).
