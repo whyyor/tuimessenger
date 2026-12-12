@@ -471,3 +471,31 @@ func TestProfileEditorNameRow(t *testing.T) {
 		t.Errorf("name row:\n%s", screen)
 	}
 }
+
+// A profile with mute_others mutes notifications from other networks' chats (and chats with no network), not its
+// own; profiles without it, All and network profiles never mute.
+func TestMutedByProfile(t *testing.T) {
+	main := networksMain(t)
+	main.config.Profiles = []config.Profile{
+		{Name: "work", Networks: []string{"slack"}, MuteOthers: true},
+		{Name: "play", Networks: []string{"whatsapp"}},
+	}
+	for _, tc := range []struct {
+		profile, bridge string
+		muted           bool
+	}{
+		{"work", "slack", false},   // its own network still pings
+		{"work", "whatsapp", true}, // others don't
+		{"work", "", true},         // bots, notes: outside it too
+		{"play", "slack", false},   // no mute_others
+		{"all", "slack", false},
+		{"", "whatsapp", false},
+		{"network:slack", "whatsapp", false}, // network profiles can't mute
+		{"gone", "whatsapp", false},          // not defined: never mute
+	} {
+		main.config.Preferences.Profile = tc.profile
+		if got := main.mutedByProfile(tc.bridge); got != tc.muted {
+			t.Errorf("profile %q, %q chat: muted %v, want %v", tc.profile, tc.bridge, got, tc.muted)
+		}
+	}
+}

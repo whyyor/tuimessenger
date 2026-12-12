@@ -72,6 +72,22 @@ func TestParseProfiles(t *testing.T) {
 			problem:  `unknown profile setting "mute"`,
 		},
 		{
+			name: "mute_others must be true or false; the profile still counts",
+			yaml: `profiles:
+  work: {networks: [slack], mute_others: please}
+`,
+			profiles: []string{"work"},
+			problem:  "line 2: profiles.work.mute_others should be true or false",
+		},
+		{
+			name: "a typo of mute_others is suggested",
+			yaml: `profiles:
+  work: {networks: [slack], mute_other: true}
+`,
+			profiles: []string{"work"},
+			problem:  `unknown profile setting "mute_other" (did you mean "mute_others"?)`,
+		},
+		{
 			name: "a profile must be key: value pairs",
 			yaml: `profiles:
   work: [slack]
@@ -115,5 +131,16 @@ func TestProfileNetworksAndFind(t *testing.T) {
 	}
 	if cfg.FindProfile("play") != nil {
 		t.Error("a profile that isn't defined should be nil")
+	}
+}
+
+// mute_others is read in any order next to networks, and is off unless set.
+func TestParseMuteOthers(t *testing.T) {
+	uf, problems := ParseUserFile([]byte("profiles:\n  work: {mute_others: true, networks: [slack]}\n  play: {networks: [whatsapp]}\n"), t.TempDir())
+	if len(problems) > 0 || len(uf.Profiles) != 2 {
+		t.Fatalf("%+v %v", uf.Profiles, problems)
+	}
+	if !uf.Profiles[0].MuteOthers || uf.Profiles[1].MuteOthers {
+		t.Errorf("work mutes, play doesn't: %+v", uf.Profiles)
 	}
 }

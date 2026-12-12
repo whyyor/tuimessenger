@@ -689,6 +689,10 @@ func (view *MainView) NotifyMessage(room *store.RoomStore, notif jsoncmd.SyncNot
 	if view.config.Preferences.DisableNotifications || !notificationsAllowed(room.BridgeID()) {
 		return
 	}
+	if view.mutedByProfile(room.BridgeID()) {
+		debug.Print("Not notifying outside the profile", view.config.Preferences.Profile)
+		return
+	}
 	body := notif.Event.GetMautrixContent().AsMessage().Body
 	if len(body) == 0 {
 		debug.Print("Not sending notification with empty body")
