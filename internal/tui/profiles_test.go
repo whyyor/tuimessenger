@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/mattn/go-runewidth"
 
 	"github.com/whyyor/tuimessenger/internal/rpc/client"
 	"github.com/whyyor/tuimessenger/internal/tui/config"
@@ -447,5 +448,26 @@ func TestProfileEditAndDelete(t *testing.T) {
 	data, _ = os.ReadFile(path)
 	if main.config.FindProfile("office") != nil || main.config.Preferences.Profile != "all" || strings.Contains(string(data), "office") {
 		t.Errorf("deleted the active one: profiles %+v, active %q, file:\n%s", main.config.Profiles, main.config.Preferences.Profile, data)
+	}
+}
+
+// The name row shows what you typed as is; only a name too long for the row loses its start, marked with "…".
+func TestProfileEditorNameRow(t *testing.T) {
+	if got := fitNameLeft("work▏", 20); got != "work▏" {
+		t.Errorf("short name: %q", got)
+	}
+	if got := fitNameLeft("abcdefghij▏", 6); got != "…ghij▏" || runewidth.StringWidth(got) != 6 {
+		t.Errorf("long name: %q", got)
+	}
+	main, _ := editorMain(t, "")
+	e := NewProfileEditor(main, nil)
+	typeKeys(e, "work")
+	sim := tcell.NewSimulationScreen("")
+	_ = sim.Init()
+	sim.SetSize(60, 20)
+	e.Draw(sim)
+	screen := strings.Join(screenText(sim, 60, 20), "\n")
+	if !strings.Contains(screen, "Name  work▏") || strings.Contains(screen, "…work") {
+		t.Errorf("name row:\n%s", screen)
 	}
 }

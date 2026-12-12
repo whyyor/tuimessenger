@@ -152,8 +152,7 @@ func (b *profileEditorBody) Draw(screen mauview.Screen) {
 	w, h := screen.Size()
 	dim := tcell.StyleDefault.Foreground(ColorStatusText)
 	widget.WriteLine(screen, mauview.AlignLeft, "Name", 1, 0, 5, dim)
-	name := string(e.name) + "▏"
-	widget.WriteLine(screen, mauview.AlignLeft, runewidth.TruncateLeft(name, max(runewidth.StringWidth(name)-(w-8), 0), "…"), 7, 0, w-8, tcell.StyleDefault.Bold(true))
+	widget.WriteLine(screen, mauview.AlignLeft, fitNameLeft(string(e.name)+"▏", w-8), 7, 0, w-8, tcell.StyleDefault.Bold(true))
 	for i, n := range config.KnownNetworks {
 		y := 2 + i
 		style := tcell.StyleDefault
@@ -184,3 +183,13 @@ func (b *profileEditorBody) Draw(screen mauview.Screen) {
 func (b *profileEditorBody) OnKeyEvent(mauview.KeyEvent) bool     { return false }
 func (b *profileEditorBody) OnPasteEvent(mauview.PasteEvent) bool { return false }
 func (b *profileEditorBody) OnMouseEvent(mauview.MouseEvent) bool { return false }
+
+// fitNameLeft keeps the end of a name being typed (where the cursor is) in width cells, with "…" only if the
+// start had to go; runewidth.TruncateLeft adds its "…" even when nothing was cut.
+func fitNameLeft(name string, width int) string {
+	over := runewidth.StringWidth(name) - width
+	if over <= 0 {
+		return name
+	}
+	return runewidth.TruncateLeft(name, over+1, "…")
+}
