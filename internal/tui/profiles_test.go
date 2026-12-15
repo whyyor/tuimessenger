@@ -549,3 +549,25 @@ func TestProfileEditorMuteOthers(t *testing.T) {
 		t.Errorf("unticked: %+v\n%s", p, data)
 	}
 }
+
+// A profile that mutes the others says so: 🔕 after its name in the chat list and in the switcher.
+func TestMutedProfileShowsBell(t *testing.T) {
+	resetLoggedOut(t)
+	main := networksMain(t)
+	main.config.Profiles = []config.Profile{
+		{Name: "work", Networks: []string{"whatsapp"}, MuteOthers: true},
+		{Name: "play", Networks: []string{"whatsapp"}},
+	}
+	main.config.Preferences.Profile = "work"
+	if rows := drawList(main); !strings.Contains(rows[0], "work "+mutedIcon) {
+		t.Errorf("chat list: %q", rows[0])
+	}
+	if got := switcherRows(NewProfileSwitcher(main)); !slices.Contains(got, "work|current "+BridgeIcon("whatsapp")+" "+mutedIcon) ||
+		!slices.Contains(got, "play|"+BridgeIcon("whatsapp")) {
+		t.Errorf("switcher: %v", got)
+	}
+	main.config.Preferences.Profile = "play"
+	if rows := drawList(main); strings.Contains(rows[0], mutedIcon) {
+		t.Errorf("play doesn't mute: %q", rows[0])
+	}
+}

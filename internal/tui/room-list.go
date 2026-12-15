@@ -290,6 +290,9 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 	profile := ""
 	if list.profileShown() {
 		profile = activeProfileTitle(list.parent)
+		if p := list.parent.config.FindProfile(list.parent.config.Preferences.Profile); p != nil && p.MuteOthers {
+			profile += " " + mutedIcon // only its networks notify: say so, so missing notifications aren't a mystery
+		}
 	}
 	if list.panels() {
 		// A panel with its title on the first row; its right column is left
