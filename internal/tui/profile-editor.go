@@ -44,6 +44,10 @@ func NewProfileEditor(view *MainView, p *config.Profile) *ProfileEditor {
 	return e
 }
 
+// editorWidth fits the longest row ("[ ] Mute others  only these networks notify") and the hint, with the panel's
+// one-cell padding on each side.
+const editorWidth = 52
+
 // The rows the cursor moves over: one per network, then "Mute others" (drawn after a blank row).
 var (
 	muteRow    = len(config.KnownNetworks)
@@ -53,7 +57,7 @@ var (
 // Draw centres the panel: a name row, a gap, one row per network, a gap, the mute row, a gap and the hint or error.
 func (e *ProfileEditor) Draw(screen mauview.Screen) {
 	sw, sh := screen.Size()
-	w, h := min(46, sw-2), min(len(config.KnownNetworks)+8, sh)
+	w, h := min(editorWidth, sw-2), min(len(config.KnownNetworks)+8, sh)
 	e.top = max((sh-h)/2, 0)
 	e.frame.Draw(&mauview.ProxyScreen{Parent: screen, OffsetX: max((sw-w)/2, 0), OffsetY: e.top, Width: max(w, 1), Height: max(h, 1)})
 }
@@ -204,13 +208,13 @@ func (b *profileEditorBody) Draw(screen mauview.Screen) {
 	}
 	widget.WriteLine(screen, mauview.AlignLeft, box, 2, y, 3, style)
 	widget.WriteLine(screen, mauview.AlignLeft, "Mute others", 6, y, 12, style)
-	widget.WriteLine(screen, mauview.AlignLeft, "only these networks notify", 19, y, max(w-20, 0), style.Foreground(ColorStatusText).Bold(false))
+	widget.WriteLine(screen, mauview.AlignLeft, runewidth.Truncate("only these networks notify", max(w-20, 0), "…"), 19, y, max(w-20, 0), style.Foreground(ColorStatusText).Bold(false))
 
 	footer, style := "type a name  space tick  ⏎ save  esc cancel", dim
 	if e.err != "" {
 		footer, style = e.err, tcell.StyleDefault.Foreground(tcell.ColorRed)
 	}
-	widget.WriteLine(screen, mauview.AlignLeft, footer, 1, h-1, w-2, style)
+	widget.WriteLine(screen, mauview.AlignLeft, runewidth.Truncate(footer, max(w-2, 0), "…"), 1, h-1, w-2, style)
 }
 
 func (b *profileEditorBody) OnKeyEvent(mauview.KeyEvent) bool     { return false }

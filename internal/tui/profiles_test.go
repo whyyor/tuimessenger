@@ -571,3 +571,25 @@ func TestMutedProfileShowsBell(t *testing.T) {
 		t.Errorf("play doesn't mute: %q", rows[0])
 	}
 }
+
+// Every row of the editor fits its panel: nothing is cut off on a normal screen, and a narrow one ends rows with "…".
+func TestProfileEditorFits(t *testing.T) {
+	main, _ := editorMain(t, "")
+	e := NewProfileEditor(main, nil)
+	draw := func(w int) string {
+		sim := tcell.NewSimulationScreen("")
+		_ = sim.Init()
+		sim.SetSize(w, 24)
+		e.Draw(sim)
+		return strings.Join(screenText(sim, w, 24), "\n")
+	}
+	screen := draw(100)
+	for _, want := range []string{"Mute others  only these networks notify", "type a name  space tick  ⏎ save  esc cancel"} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("cut off: %q\n%s", want, screen)
+		}
+	}
+	if narrow := draw(36); !strings.Contains(narrow, "…") {
+		t.Errorf("a narrow screen should mark cut rows:\n%s", narrow)
+	}
+}
