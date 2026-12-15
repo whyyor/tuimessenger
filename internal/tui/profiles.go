@@ -49,3 +49,16 @@ func loggedInNetworks() []string {
 	slices.Sort(names)
 	return names
 }
+
+// mutedByProfile says whether the active profile mutes notifications from bridge's chats (mute_others): only
+// your own profiles can, and only for networks outside them.
+func (view *MainView) mutedByProfile(bridge string) bool {
+	profile := view.config.FindProfile(view.config.Preferences.Profile)
+	if profile == nil {
+		return false
+	}
+	if !profile.MuteOthers {
+		return false
+	}
+	return !slices.Contains(profile.Networks, bridge)
+}

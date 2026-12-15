@@ -14,6 +14,9 @@ import (
 // profileIcon marks profiles: the switcher's title, the chat list's profile row, Ctrl+k's title.
 const profileIcon = "\uf0b0"
 
+// mutedIcon (nf-md-bell_off, as on muted chats) follows a profile that mutes the others.
+const mutedIcon = "\U000f009b"
+
 // NewProfileSwitcher is Ctrl+o: pick which chats are listed. Your profiles, then one per logged-in network.
 func NewProfileSwitcher(view *MainView) *CommandPalette {
 	p := &CommandPalette{parent: view, grouped: true, title: " " + profileIcon + " Profiles ",
@@ -34,6 +37,9 @@ func NewProfileSwitcher(view *MainView) *CommandPalette {
 			icons = append(icons, BridgeIcon(n))
 		}
 		detail := strings.Join(icons, " ")
+		if p := view.config.FindProfile(profile.ID); p != nil && p.MuteOthers && !profile.IsNetwork {
+			detail = strings.TrimSpace(detail + " " + mutedIcon)
+		}
 		if profile.ID == active {
 			detail = strings.TrimSpace("current " + detail)
 		}

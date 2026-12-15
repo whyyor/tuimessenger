@@ -306,8 +306,15 @@ func (uf *UserFile) parseProfile(node *yaml.Node) []string {
 						profile.Networks = append(profile.Networks, item.Value)
 					}
 				}
+			case "mute_others":
+				var on bool
+				if valueNode.Decode(&on) != nil {
+					bad("line %d: profiles.%s.mute_others should be true or false", keyNode.Line, name)
+					continue
+				}
+				profile.MuteOthers = on
 			default:
-				bad("line %d: unknown profile setting %q%s", keyNode.Line, keyNode.Value, didYouMean(keyNode.Value, []string{"networks"}))
+				bad("line %d: unknown profile setting %q%s", keyNode.Line, keyNode.Value, didYouMean(keyNode.Value, []string{"networks", "mute_others"}))
 			}
 		}
 		if len(profile.Networks) == 0 {

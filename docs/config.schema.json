@@ -463,6 +463,11 @@
       "additionalProperties": {
         "additionalProperties": false,
         "properties": {
+          "mute_others": {
+            "default": false,
+            "description": "While it's active, only its networks send notifications (unread counts stay).",
+            "type": "boolean"
+          },
           "networks": {
             "description": "The networks whose chats it shows.",
             "items": {
