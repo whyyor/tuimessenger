@@ -83,3 +83,20 @@ profiles:
 		t.Errorf("a new file: %v", err)
 	}
 }
+
+// SetBoolAt writes a nested bool, creating the sections, and replaces an existing value.
+func TestSetBoolAt(t *testing.T) {
+	path := writeYAML(t, "# mine\nprofiles:\n  work: {networks: [slack]}\n")
+	if err := SetBoolAt(path, []string{"profiles", "work", "mute_others"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if got := readYAML(t, path); !strings.Contains(got, "mute_others: true") || !strings.Contains(got, "# mine") {
+		t.Errorf("set:\n%s", got)
+	}
+	if err := SetBoolAt(path, []string{"profiles", "work", "mute_others"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := readYAML(t, path); !strings.Contains(got, "mute_others: false") || strings.Count(got, "mute_others") != 1 {
+		t.Errorf("replaced:\n%s", got)
+	}
+}

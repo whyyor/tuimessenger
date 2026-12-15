@@ -499,3 +499,53 @@ func TestMutedByProfile(t *testing.T) {
 		}
 	}
 }
+
+// The editor's "Mute others" row: reached with Down after the networks, toggled with Space or a click, saved as
+// mute_others: true (and removed again when unticked, as false is the default).
+func TestProfileEditorMuteOthers(t *testing.T) {
+	main, path := editorMain(t, "profiles:\n  work: {networks: [slack]}\n")
+	main.config.Profiles = []config.Profile{{Name: "work", Networks: []string{"slack"}}}
+	e := NewProfileEditor(main, main.config.FindProfile("work"))
+	main.ShowModal(e)
+
+	// Up from the first network wraps to the mute row; Space ticks it.
+	typeKeys(e, tcell.KeyUp, " ")
+	if e.cursor != muteRow || !e.mute {
+		t.Fatalf("cursor %d (mute row %d), mute %v", e.cursor, muteRow, e.mute)
+	}
+	sim := tcell.NewSimulationScreen("")
+	_ = sim.Init()
+	sim.SetSize(60, 24)
+	e.Draw(sim)
+	rows := screenText(sim, 60, 24)
+	muteY := -1
+	for y, r := range rows {
+		if strings.Contains(r, "[x] Mute others") {
+			muteY = y
+		}
+	}
+	if muteY < 0 {
+		t.Fatalf("no ticked mute row:\n%s", strings.Join(rows, "\n"))
+	}
+	if e.rowAt(muteY) != muteRow || e.rowAt(muteY-1) != -1 {
+		t.Errorf("clicks: row %d → %d, the blank row above → %d", muteY, e.rowAt(muteY), e.rowAt(muteY-1))
+	}
+
+	typeKeys(e, tcell.KeyEnter)
+	data, _ := os.ReadFile(path)
+	if p := main.config.FindProfile("work"); p == nil || !p.MuteOthers || !strings.Contains(string(data), "mute_others: true") {
+		t.Fatalf("saved: %+v\n%s", p, data)
+	}
+
+	// Edit again: it opens ticked; untick (Up, Space) and save: the line goes.
+	e = NewProfileEditor(main, main.config.FindProfile("work"))
+	main.ShowModal(e)
+	if !e.mute {
+		t.Error("an existing mute_others opens ticked")
+	}
+	typeKeys(e, tcell.KeyUp, " ", tcell.KeyEnter)
+	data, _ = os.ReadFile(path)
+	if p := main.config.FindProfile("work"); p.MuteOthers || strings.Contains(string(data), "mute_others") || !strings.Contains(string(data), "slack") {
+		t.Errorf("unticked: %+v\n%s", p, data)
+	}
+}

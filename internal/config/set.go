@@ -66,6 +66,19 @@ func SetStringsAt(path string, keys []string, values []string) error {
 	})
 }
 
+// SetBoolAt sets the bool at a nested key (e.g. profiles, work, mute_others), creating the sections on the way.
+func SetBoolAt(path string, keys []string, value bool) error {
+	node := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!bool", Value: strconv.FormatBool(value)}
+	return editFile(path, func(root *yaml.Node) error {
+		sec, err := mappingAt(root, keys[:len(keys)-1])
+		if err != nil {
+			return err
+		}
+		setKey(sec, keys[len(keys)-1], node)
+		return nil
+	})
+}
+
 // RenameKey renames the last of keys in its section, keeping its value, place and comments. A missing key is no error.
 func RenameKey(path string, keys []string, newName string) error {
 	return editFile(path, func(root *yaml.Node) error {

@@ -38,18 +38,29 @@ func profileNameProblem(cfg *config.Config, name, old string) string {
 
 // saveProfile writes a profile into tuimessenger.yaml (renaming it from old, "" for a new one) and updates the
 // config to match; renaming the active profile keeps it active.
-func (view *MainView) saveProfile(old, name string, networks []string) error {
-	path := profileFile()
+func (view *MainView) saveProfile(old string, profile config.Profile) error {
+	name, path := profile.Name, profileFile()
 	if old != "" && old != name {
 		if err := backendconfig.RenameKey(path, []string{"profiles", old}, name); err != nil {
 			return err
 		}
 	}
-	if err := backendconfig.SetStringsAt(path, []string{"profiles", name, "networks"}, networks); err != nil {
+	if err := backendconfig.SetStringsAt(path, []string{"profiles", name, "networks"}, profile.Networks); err != nil {
+		return err
+	}
+	// false is the default: written only when on, so the file stays as you'd write it by hand.
+	muteKey := []string{"profiles", name, "mute_others"}
+	var err error
+	if profile.MuteOthers {
+		err = backendconfig.SetBoolAt(path, muteKey, true)
+	} else {
+		err = backendconfig.DeleteKey(path, muteKey)
+	}
+	if err != nil {
 		return err
 	}
 	cfg := view.config
-	profile := config.Profile{Name: name, Networks: slices.Clone(networks)}
+	profile.Networks = slices.Clone(profile.Networks)
 	if i := slices.IndexFunc(cfg.Profiles, func(p config.Profile) bool { return old != "" && p.Name == old }); i >= 0 {
 		cfg.Profiles[i] = profile // same place in the list, as in the file
 	} else {
