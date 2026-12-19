@@ -71,6 +71,9 @@ func TestPaletteTogglesFilePicker(t *testing.T) {
 
 // Suspend only queues work for the UI loop; the picker must wait for yazi.
 func TestYaziPickerWaitsForYazi(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fakes yazi with a shell script")
+	}
 	dir := t.TempDir()
 	yazi := filepath.Join(dir, "yazi")
 	script := "#!/bin/sh\nfor a; do case $a in --chooser-file=*) f=${a#--chooser-file=};; esac; done\n" +
@@ -91,6 +94,9 @@ func TestYaziPickerWaitsForYazi(t *testing.T) {
 
 // On Linux without zenity there's no system dialog: the picker uses yazi when it's installed.
 func TestNoDialogUsesYazi(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows always has a file dialog")
+	}
 	if runtime.GOOS == "darwin" {
 		t.Skip("macOS always has the Finder dialog")
 	}

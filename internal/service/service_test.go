@@ -2,11 +2,15 @@ package service
 
 import (
 	"encoding/xml"
+	"runtime"
 	"strings"
 	"testing"
 )
 
 func TestLaunchdPlist(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("launchd and systemd")
+	}
 	plist := launchdPlist(Spec{Executable: "/Users/a b/.local/opt/tuimessenger/tuimessenger", DataDir: "/data & more", LogDir: "/logs"})
 	// It must be valid XML, with paths escaped.
 	if err := xml.Unmarshal([]byte(plist), new(struct{})); err != nil {
@@ -28,6 +32,9 @@ func TestLaunchdPlist(t *testing.T) {
 }
 
 func TestSystemdUnit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("launchd and systemd")
+	}
 	unit := systemdUnit(Spec{Executable: "/home/pi/bin/tuimessenger", DataDir: `/home/pi/my "data" 100%`})
 	for _, want := range []string{
 		`ExecStart="/home/pi/bin/tuimessenger" -data "/home/pi/my \"data\" 100%%"`,
@@ -40,6 +47,9 @@ func TestSystemdUnit(t *testing.T) {
 }
 
 func TestRunsDataDir(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("launchd and systemd")
+	}
 	def := "/Users/me/Library/Application Support/tuimessenger"
 	handMade := "<array><string>/bin/tuimessenger</string><string>-network</string><string>whatsapp</string></array>"
 	if !runsDataDir(handMade, def+"/", def) || runsDataDir(handMade, "/tmp/test", def) {

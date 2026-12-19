@@ -8,13 +8,13 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
-	"syscall"
 
 	"github.com/rs/zerolog"
 	"go.mau.fi/util/dbutil"
 	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/id"
 
+	"github.com/whyyor/tuimessenger/internal/filelock"
 	"github.com/whyyor/tuimessenger/internal/hicli"
 	"github.com/whyyor/tuimessenger/internal/server"
 	"github.com/whyyor/tuimessenger/internal/service"
@@ -146,7 +146,7 @@ func lockDir(dir string) error {
 	if err != nil {
 		return err
 	}
-	if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err = filelock.TryLock(f); err != nil {
 		_ = f.Close()
 		return errors.New("tuimessenger tui is already running")
 	}

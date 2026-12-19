@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -51,7 +52,7 @@ func TestSetBool(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, data)
 		}
 	}
-	if info, _ := os.Stat(path); info.Mode().Perm() != 0o600 {
+	if info, _ := os.Stat(path); runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("file mode %v, want 0600", info.Mode().Perm())
 	}
 	cfg, err := Load(path)

@@ -635,7 +635,7 @@ func (msg *FileMessage) Draw(screen mauview.Screen, uiMsg *UIMessage) {
 			msg.downloaded = false
 			msg.DownloadPreview(uiMsg)
 			rows, drewKitty = msg.kittyRows, true
-		} else if kittyEnsurePlaced(img, msg.kittyPNG, msg.kittyCols, msg.kittyRows) {
+		} else if graphicsEnsurePlaced(img, msg.kittyPNG, msg.kittyCols, msg.kittyRows) {
 			msg.kittyPNG = nil // the terminal keeps the image now
 			// Foreground color carries the image ID; diacritics carry the
 			// cell's position in the virtual placement grid.

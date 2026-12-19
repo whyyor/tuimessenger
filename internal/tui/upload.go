@@ -15,13 +15,19 @@ import (
 	"github.com/whyyor/tuimessenger/internal/tui/debug"
 )
 
+// backslashEscapes: Unix terminals escape dropped paths with backslashes; on Windows a backslash is the path
+// separator (Windows Terminal quotes paths with spaces instead).
+var backslashEscapes = runtime.GOOS != "windows"
+
 // cleanDroppedPath normalizes a path as typed by terminal drag and drop:
 // shell-escaped spaces, surrounding quotes, and ~.
 func cleanDroppedPath(path string) string {
 	path = strings.TrimSpace(path)
 	path = strings.Trim(path, `"'`)
-	path = strings.ReplaceAll(path, `\ `, " ")
-	if strings.HasPrefix(path, "~/") {
+	if backslashEscapes {
+		path = strings.ReplaceAll(path, `\ `, " ")
+	}
+	if strings.HasPrefix(path, "~/") || (!backslashEscapes && strings.HasPrefix(path, `~\`)) {
 		if home, err := os.UserHomeDir(); err == nil {
 			path = filepath.Join(home, path[2:])
 		}
@@ -47,7 +53,7 @@ func splitShellWords(text string) []string {
 		case escaped:
 			cur.WriteRune(r)
 			escaped = false
-		case r == '\\' && quote != '\'':
+		case r == '\\' && quote != '\'' && backslashEscapes:
 			escaped, inWord = true, true
 		case quote != 0 && r == quote:
 			quote = 0
@@ -103,6 +109,9 @@ if (urls) for (var i = 0; i < urls.count; i++) out.push(urls.objectAtIndex(i).pa
 out.join('\n');`
 
 func clipboardFiles() []string {
+	if runtime.GOOS == "windows" {
+		return windowsClipboardFiles()
+	}
 	if runtime.GOOS != "darwin" {
 		list, _ := readClipboard("text/uri-list")
 		var paths []string
@@ -138,6 +147,9 @@ return out`
 
 // pickFiles returns the chosen files; nil with no error means cancelled.
 func pickFiles() ([]string, error) {
+	if runtime.GOOS == "windows" {
+		return pickFilesWindows()
+	}
 	if runtime.GOOS != "darwin" {
 		return pickFilesZenity()
 	}

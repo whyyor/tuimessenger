@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -65,9 +66,17 @@ type kittyImage struct {
 	placedRows  int
 }
 
+// ttyPath is the terminal's device: /dev/tty, or the console's output on Windows.
+func ttyPath() string {
+	if runtime.GOOS == "windows" {
+		return "CONOUT$"
+	}
+	return "/dev/tty"
+}
+
 func kittyTTYFile() *os.File {
 	kittyTTYOnce.Do(func() {
-		f, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0)
+		f, err := os.OpenFile(ttyPath(), os.O_WRONLY, 0)
 		if err != nil {
 			debug.Print("Kitty graphics disabled, cannot open tty:", err)
 			return
@@ -77,21 +86,25 @@ func kittyTTYFile() *os.File {
 	return kittyTTY
 }
 
-// kittyUsable reports whether placeholder rendering should be used at all.
+// KittyUsable reports whether the full-screen viewer can draw with kitty graphics for this image_protocol setting.
+func KittyUsable(protocolPref string) bool {
+	return graphicsFor(protocolPref) == graphicsKitty
+}
+
+// kittyUsable reports whether placeholder rendering should be used at all: kitty graphics, or sixels drawn over the
+// placeholders by the frame buffer.
 func kittyUsable(protocolPref string) bool {
-	switch protocolPref {
-	case "kitty":
-		return kittyTTYFile() != nil
-	case "ansi", "off":
-		return false
-	default:
-		return kittyTerminalSupported && kittyTTYFile() != nil
-	}
+	return graphicsFor(protocolPref) != graphicsNone
 }
 
 // ForgetKittyImages marks every image as no longer in the terminal: programs that take it over (mpv, yazi) delete
 // the images when they exit. Each is sent again when it's next drawn.
 func ForgetKittyImages() {
+	if SixelActive() {
+		// Sixel images live here, not in the terminal: they only need drawing again.
+		sixelScreenLost.Store(true)
+		return
+	}
 	kittyLock.Lock()
 	defer kittyLock.Unlock()
 	for _, img := range kittyImages {

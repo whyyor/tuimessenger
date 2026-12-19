@@ -54,6 +54,12 @@ func clipboardTool(getenv func(string) string) string {
 
 // readClipboard returns the clipboard as mime; empty when it holds something else.
 func readClipboard(mime string) ([]byte, error) {
+	if runtime.GOOS == "windows" {
+		if mime == "image/png" {
+			return windowsClipboardPNG()
+		}
+		return nil, nil
+	}
 	args, err := clipboardCommand(mime, os.Getenv, havePath)
 	if err != nil {
 		return nil, err

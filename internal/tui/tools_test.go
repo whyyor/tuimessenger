@@ -27,6 +27,9 @@ func TestToolHint(t *testing.T) {
 		{"linux", only("pacman"), "sudo pacman -S ffmpeg"},
 		{"linux", only("brew"), "brew install ffmpeg"},
 		{"linux", only(), "install ffmpeg with your package manager"},
+		{"windows", only("winget", "scoop"), "scoop install ffmpeg"},
+		{"windows", only("winget"), "winget install ffmpeg"},
+		{"windows", only(), "install ffmpeg with winget or scoop"},
 	} {
 		if got := toolHint("ffmpeg", c.goos, c.have); !strings.Contains(got, c.want) {
 			t.Errorf("%s: %q, want %q", c.goos, got, c.want)
