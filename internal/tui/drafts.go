@@ -174,7 +174,7 @@ func (view *RoomView) restoreDraft() {
 	d, files := drafts.get(view.Room.ID)
 	if d.Text != "" {
 		view.restoring = true
-		view.input.SetTextAndMoveCursor(d.Text)
+		view.setComposer(d.Text, len(d.Text))
 		view.restoring = false
 	}
 	if d.ReplyTo != "" {

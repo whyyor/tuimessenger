@@ -620,6 +620,9 @@ func (view *RoomView) OnKeyEvent(event mauview.KeyEvent) bool {
 			return view.input.OnKeyEvent(tcell.NewEventKey(event.Key(), 0, mod))
 		}
 	}
+	if view.composerDeleteKey(event) {
+		return true
+	}
 	return view.input.OnKeyEvent(event)
 }
 
@@ -640,12 +643,23 @@ func (view *RoomView) OnPasteEvent(event mauview.PasteEvent) bool {
 		view.AttachFiles(paths...)
 		return true
 	}
+	pasted := event.Text()
 	if clip, err := readClipboardText(); err == nil {
 		if restored, ok := restorePasteWhitespace(event.Text(), clip); ok {
-			return view.input.OnPasteEvent(restoredPaste{event, restored})
+			event, pasted = restoredPaste{event, restored}, restored
 		}
 	}
-	return view.input.OnPasteEvent(event)
+	// mauview moves the cursor by the pasted text's emoji width; put it right after the paste instead.
+	start, _ := view.input.GetSelection()
+	if start < 0 {
+		start = view.input.GetCursorOffset()
+	}
+	left := len(textBeforeWidth(view.input.GetText(), start))
+	handled := view.input.OnPasteEvent(event)
+	if text := view.input.GetText(); left+len(pasted) <= len(text) && text[left:left+len(pasted)] == pasted {
+		view.input.SetCursorOffset(composerWidth(text[:left+len(pasted)]))
+	}
+	return handled
 }
 
 // restoredPaste carries corrected text through mauview's normal paste path,
