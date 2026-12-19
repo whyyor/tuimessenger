@@ -21,7 +21,7 @@
           pname = "tuimessenger";
           inherit version;
           src = self; # tracked files only
-          vendorHash = "sha256-1QOAmtCIvyRRq/pYB4ICnrWNzzDMbLSX8zunQGU5gLA="; # scripts/update-vendor-hash.sh after go.mod/go.sum change or a new import
+          vendorHash = "sha256-AYYKrgybup6+KOPqlwffimEYIZrPwvSiGD71Nlp1qZk="; # scripts/update-vendor-hash.sh after go.mod/go.sum change or a new import
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.libsignal-ffi pkgs.zlib ];
           subPackages = [ "cmd/tuimessenger" ];
