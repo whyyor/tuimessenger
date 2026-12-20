@@ -9,6 +9,7 @@ import (
 	"github.com/mattn/go-runewidth"
 	"go.mau.fi/mauview"
 
+	"github.com/whyyor/tuimessenger/internal/tui/messages"
 	"github.com/whyyor/tuimessenger/internal/tui/widget"
 )
 
@@ -45,13 +46,29 @@ func RequestRepaint() {
 func (br *bufferedRoot) Draw(screen mauview.Screen) {
 	br.buf.begin(screen)
 	br.inner.Draw(&br.buf)
+	repaint := repaintNext.Swap(false)
+	if repaint || messages.TakeSixelScreenLost() {
+		br.buf.shownSixels = nil // the terminal is (about to be) cleared: draw every image again
+	}
 	br.buf.flush(screen)
-	if repaintNext.Swap(false) {
+	if repaint {
 		if s, ok := screen.(interface{ Sync() }); ok {
 			s.Sync()
 		}
 	}
 }
+
+// AfterShow draws the sixel images once tcell has shown the frame they go on (termapp calls it).
+func (br *bufferedRoot) AfterShow(screen tcell.Screen) {
+	br.buf.drawSixels(screen)
+}
+
+// Swapped in tests: whether images are sixels, and drawing one.
+var (
+	sixelActive = messages.SixelActive
+	writeSixel  = messages.WriteSixel
+	eraseCells  = messages.EraseCells
+)
 
 func (br *bufferedRoot) OnKeyEvent(event mauview.KeyEvent) bool {
 	return br.inner.OnKeyEvent(event)
@@ -97,6 +114,25 @@ type frameBuffer struct {
 	// bg is each cell's panel background (see paintBackground): what a cell
 	// that keeps the terminal's own background (ColorDefault) gets instead.
 	bg []tcell.Color
+
+	// Sixel images (see messages.SixelActive): imageCell is the frame's placement index+1 for each cell an image
+	// covers, shownSixels the placements on the terminal now (their cells locked), pendingSixels those to draw after
+	// tcell shows this frame.
+	imageCell     []int32
+	placements    []sixelPlacement
+	redraw        []bool // per placement: a cell of it isn't locked, so it must be drawn again
+	sixelLocked   []bool // cells locked under an image (not an emoji's right half)
+	erase         []messages.CellRun
+	shownSixels   map[sixelPlacement]bool
+	pendingSixels []sixelPlacement
+}
+
+// sixelPlacement is part of an image drawn at a place on screen: the image's cells col0…col0+cols, row0…row0+rows at
+// screen cell x, y.
+type sixelPlacement struct {
+	id                     uint32
+	x, y                   int
+	col0, row0, cols, rows int
 }
 
 func (fb *frameBuffer) begin(real mauview.Screen) {
@@ -107,6 +143,9 @@ func (fb *frameBuffer) begin(real mauview.Screen) {
 		fb.cells = make([]frameCell, w*h)
 		fb.locked = make([]bool, w*h)
 		fb.bg = make([]tcell.Color, w*h)
+		fb.imageCell = make([]int32, w*h)
+		fb.sixelLocked = make([]bool, w*h)
+		fb.shownSixels = nil // tcell dropped its locks with the resize
 	}
 	clear(fb.bg) // ColorDefault is 0
 	fb.style = tcell.StyleDefault
@@ -122,11 +161,25 @@ type cellLocker interface {
 
 func (fb *frameBuffer) flush(real mauview.Screen) {
 	locker, canLock := real.(cellLocker)
+	fb.placements = fb.placements[:0]
+	if canLock && sixelActive() {
+		fb.placeSixels()
+	} else {
+		clear(fb.imageCell)
+	}
+	fb.redraw = append(fb.redraw[:0], make([]bool, len(fb.placements))...)
 	for y := 0; y < fb.h; y++ {
 		for x := 0; x < fb.w; x++ {
 			i := y*fb.w + x
 			c := &fb.cells[i]
 			style := themedOn(c.style, fb.bg[i])
+			if p := fb.imageCell[i]; p > 0 {
+				if fb.locked[i] && fb.shownSixels[fb.placements[p-1]] {
+					continue // the image is on screen here already; tcell stays off it
+				}
+				// A new or moved image: the cell is blanked now and locked once the image is drawn (drawSixels).
+				fb.redraw[p-1] = true
+			}
 			if c.tail && canLock {
 				// The emoji to the left covers this column on screen; tcell must not draw over it.
 				if !fb.locked[i] {
@@ -139,6 +192,16 @@ func (fb *frameBuffer) flush(real mauview.Screen) {
 			if fb.locked[i] {
 				locker.LockRegion(x, y, 1, 1, false)
 				fb.locked[i] = false
+				if fb.sixelLocked[i] {
+					// Wipe the image here before tcell repaints the cell: not every terminal erases a sixel when text
+					// is written over it.
+					fb.sixelLocked[i] = false
+					if n := len(fb.erase); n > 0 && fb.erase[n-1].Y == y && fb.erase[n-1].X+fb.erase[n-1].N == x {
+						fb.erase[n-1].N++
+					} else {
+						fb.erase = append(fb.erase, messages.CellRun{X: x, Y: y, N: 1})
+					}
+				}
 			}
 			main, comb := c.main, c.comb
 			if !canLock && x+1 < fb.w && fb.cells[i+1].tail {
@@ -155,6 +218,100 @@ func (fb *frameBuffer) flush(real mauview.Screen) {
 	} else {
 		real.HideCursor()
 	}
+	if len(fb.erase) > 0 {
+		eraseCells(fb.erase)
+		fb.erase = fb.erase[:0]
+	}
+	shown := make(map[sixelPlacement]bool, len(fb.placements))
+	fb.pendingSixels = fb.pendingSixels[:0]
+	for n, p := range fb.placements {
+		if fb.shownSixels[p] && !fb.redraw[n] {
+			shown[p] = true
+		} else {
+			fb.pendingSixels = append(fb.pendingSixels, p)
+		}
+	}
+	fb.shownSixels = shown
+}
+
+// placeSixels finds the images in the frame: each block of placeholder cells (see messages.PlaceholderAt) becomes a
+// placement and its cells blanks. An image only partly visible is cropped; one with something drawn over part of it
+// (a menu) or reaching the last row (a sixel there would scroll the screen) is left out until it's whole again.
+func (fb *frameBuffer) placeSixels() {
+	type block struct {
+		minX, minY, maxX, maxY int
+		dx, dy, n              int
+	}
+	// The same image can be on screen twice (a sticker sent again): each copy is its own block, told apart by where
+	// the image's first cell would be.
+	type blockKey struct {
+		id     uint32
+		dx, dy int
+	}
+	var blocks map[blockKey]*block
+	var order []blockKey
+	clear(fb.imageCell)
+	for i := range fb.cells {
+		c := &fb.cells[i]
+		if c.main != messages.Placeholder {
+			continue
+		}
+		x, y := i%fb.w, i/fb.w
+		fg, _, _ := c.style.Decompose()
+		id, row, col, ok := messages.PlaceholderAt(c.main, c.comb, fg)
+		*c = frameCell{main: ' ', style: c.style.Foreground(tcell.ColorDefault)}
+		if !ok {
+			continue
+		}
+		if blocks == nil {
+			blocks = map[blockKey]*block{}
+		}
+		key := blockKey{id, x - col, y - row}
+		b := blocks[key]
+		if b == nil {
+			b = &block{minX: x, minY: y, maxX: x, maxY: y, dx: key.dx, dy: key.dy}
+			blocks[key] = b
+			order = append(order, key)
+		}
+		b.minX, b.minY, b.maxX, b.maxY = min(b.minX, x), min(b.minY, y), max(b.maxX, x), max(b.maxY, y)
+		b.n++
+	}
+	for _, key := range order {
+		b, id := blocks[key], key.id
+		cols, rows := b.maxX-b.minX+1, b.maxY-b.minY+1
+		if b.n != cols*rows || b.maxY >= fb.h-1 {
+			continue
+		}
+		p := sixelPlacement{id: id, x: b.minX, y: b.minY, col0: b.minX - b.dx, row0: b.minY - b.dy, cols: cols, rows: rows}
+		fb.placements = append(fb.placements, p)
+		for y := b.minY; y <= b.maxY; y++ {
+			for x := b.minX; x <= b.maxX; x++ {
+				fb.imageCell[y*fb.w+x] = int32(len(fb.placements))
+			}
+		}
+	}
+}
+
+// drawSixels draws the images placed this frame that aren't on screen yet, then locks their cells so tcell never
+// draws over them (and unlocking them later makes tcell repaint them, which wipes the image).
+func (fb *frameBuffer) drawSixels(screen cellLocker) {
+	for _, p := range fb.pendingSixels {
+		if !writeSixel(p.x, p.y, p.id, p.col0, p.row0, p.cols, p.rows) {
+			continue
+		}
+		screen.LockRegion(p.x, p.y, p.cols, p.rows, true)
+		for y := p.y; y < p.y+p.rows; y++ {
+			for x := p.x; x < p.x+p.cols; x++ {
+				fb.locked[y*fb.w+x] = true
+				fb.sixelLocked[y*fb.w+x] = true
+			}
+		}
+		if fb.shownSixels == nil {
+			fb.shownSixels = map[sixelPlacement]bool{}
+		}
+		fb.shownSixels[p] = true
+	}
+	fb.pendingSixels = fb.pendingSixels[:0]
 }
 
 // themed paints the theme's background and text where a cell uses the terminal's own (ColorDefault), so a theme

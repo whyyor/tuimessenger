@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -12,6 +13,9 @@ import (
 )
 
 func TestSplitShellWords(t *testing.T) {
+	old := backslashEscapes
+	backslashEscapes = true
+	defer func() { backslashEscapes = old }()
 	got := splitShellWords(`/a/My\ File.pdf '/b/c d.png' "/e/f g.zip" /h`)
 	want := []string{"/a/My File.pdf", "/b/c d.png", "/e/f g.zip", "/h"}
 	if !slices.Equal(got, want) {
@@ -20,6 +24,9 @@ func TestSplitShellWords(t *testing.T) {
 }
 
 func TestDroppedFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("drops escaped the Unix way; Windows paths are full of backslashes")
+	}
 	dir := t.TempDir()
 	pdf := filepath.Join(dir, "My Report.pdf")
 	zip := filepath.Join(dir, "a.zip")
@@ -72,4 +79,28 @@ func TestBareUploadParses(t *testing.T) {
 		}
 	}
 	t.Fatal("upload not registered")
+}
+
+// Windows Terminal drops paths with backslash separators, quoting those with spaces.
+func TestSplitShellWordsWindows(t *testing.T) {
+	old := backslashEscapes
+	backslashEscapes = false
+	defer func() { backslashEscapes = old }()
+	got := splitShellWords(`"C:\Users\Adem\My Pictures\a b.png" C:\tmp\c.pdf`)
+	want := []string{`C:\Users\Adem\My Pictures\a b.png`, `C:\tmp\c.pdf`}
+	if !slices.Equal(got, want) {
+		t.Errorf("splitShellWords = %q, want %q", got, want)
+	}
+	if got := cleanDroppedPath(`"C:\Users\Adem\a\ b.png"`); got != `C:\Users\Adem\a\ b.png` {
+		t.Errorf("cleanDroppedPath = %q", got)
+	}
+	// An apostrophe is part of a Windows name, not a quote.
+	got = splitShellWords(`C:\Users\O'Brien\a.png "C:\Users\O'Brien\My Pics\b.png" C:\x\it's.pdf`)
+	want = []string{`C:\Users\O'Brien\a.png`, `C:\Users\O'Brien\My Pics\b.png`, `C:\x\it's.pdf`}
+	if !slices.Equal(got, want) {
+		t.Errorf("splitShellWords = %q, want %q", got, want)
+	}
+	if got := cleanDroppedPath(`C:\x\'quoted'.png`); got != `C:\x\'quoted'.png` {
+		t.Errorf("cleanDroppedPath = %q", got)
+	}
 }

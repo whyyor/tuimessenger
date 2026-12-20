@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -588,16 +589,29 @@ func shortLink(link string) string {
 
 // FirstURL returns the first http(s) URL in a message body. Bridged link
 // posts, like Instagram reels, carry it bracketed: "[https://…](https://…)".
+// Anything that isn't a real web address is skipped: it would be handed to
+// the system's opener, which runs files and other schemes.
 func FirstURL(body string) string {
-	idx := strings.Index(body, "http")
-	if idx == -1 {
-		return ""
+	for rest := body; ; {
+		idx := strings.Index(rest, "http")
+		if idx == -1 {
+			return ""
+		}
+		link := rest[idx:]
+		if end := strings.IndexAny(link, " ]\n)"); end != -1 {
+			link = link[:end]
+		}
+		if IsWebURL(link) {
+			return link
+		}
+		rest = rest[idx+len("http"):]
 	}
-	url := body[idx:]
-	if end := strings.IndexAny(url, " ]\n)"); end != -1 {
-		url = url[:end]
-	}
-	return url
+}
+
+// IsWebURL reports whether s is an http or https address with a host.
+func IsWebURL(s string) bool {
+	u, err := url.Parse(s)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != "" && !strings.Contains(s, `\`)
 }
 
 func (msg *FileMessage) Height() int {
@@ -635,7 +649,7 @@ func (msg *FileMessage) Draw(screen mauview.Screen, uiMsg *UIMessage) {
 			msg.downloaded = false
 			msg.DownloadPreview(uiMsg)
 			rows, drewKitty = msg.kittyRows, true
-		} else if kittyEnsurePlaced(img, msg.kittyPNG, msg.kittyCols, msg.kittyRows) {
+		} else if graphicsEnsurePlaced(img, msg.kittyPNG, msg.kittyCols, msg.kittyRows) {
 			msg.kittyPNG = nil // the terminal keeps the image now
 			// Foreground color carries the image ID; diacritics carry the
 			// cell's position in the virtual placement grid.

@@ -54,6 +54,16 @@ nix run github:whyyor/tuimessenger -- tui          # try it
 nix profile install github:whyyor/tuimessenger    # install it
 ```
 
+**Windows** (PowerShell, no admin; installs to `%LOCALAPPDATA%\Programs\tuimessenger` and adds it to your `PATH`,
+run it again to update):
+
+```powershell
+irm https://raw.githubusercontent.com/whyyor/tuimessenger/main/install.ps1 | iex
+```
+
+Or download the `windows_amd64` zip from [Releases](https://github.com/whyyor/tuimessenger/releases) and put
+`tuimessenger.exe` somewhere on your `PATH`. See [Windows](#windows) for what's different there.
+
 **From source:** see [Building](#building).
 
 Linux binaries need glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Raspberry Pi OS and later). A
@@ -116,13 +126,13 @@ Every key can be changed in [`tuimessenger.yaml`](docs/config.md#keys).
 
 ## Where things are
 
-| | macOS | Linux |
-|---|---|---|
-| Data (chats, sessions, media, `config.yaml`) | `~/Library/Application Support/tuimessenger` | `~/.local/share/tuimessenger` |
-| Logs | `~/Library/Logs/tuimessenger` | `~/.local/state/tuimessenger` |
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| Data (chats, sessions, media, `config.yaml`) | `~/Library/Application Support/tuimessenger` | `~/.local/share/tuimessenger` | `%LOCALAPPDATA%\tuimessenger` |
+| Logs | `~/Library/Logs/tuimessenger` | `~/.local/state/tuimessenger` | `%LOCALAPPDATA%\tuimessenger\logs` |
 
-- Your settings: `~/.config/tuimessenger/tuimessenger.yaml` and your themes in `~/.config/tuimessenger/themes/` (see
-  [Configure](#configure)). What you change in the app (Ctrl+p) is saved in `tui/config/terminal.yaml` in the data
+- Your settings: `~/.config/tuimessenger/tuimessenger.yaml` and your themes in `~/.config/tuimessenger/themes/` (on
+  Windows `%APPDATA%\tuimessenger\`; see [Configure](#configure)). What you change in the app (Ctrl+p) is saved in `tui/config/terminal.yaml` in the data
   folder; `tuimessenger.yaml` wins over it.
 - `tui/client.db` is the client's copy of your chats; `tui/config/drafts.json` keeps what you left typed in each
   chat (✎ in the chat list), so it's still there when you come back, even after a restart.
@@ -134,6 +144,28 @@ Every key can be changed in [`tuimessenger.yaml`](docs/config.md#keys).
   asks for permission; closing that prompt with × counts as "Don't Allow". To turn them back on: System Settings →
   Notifications → the network's entry (e.g. WhatsApp) → Allow notifications.
 
+## Windows
+
+tuimessenger runs on Windows 10 and 11 (x64; ARM64 through Windows' x64 emulation). Use
+[Windows Terminal](https://aka.ms/terminal) (it comes with Windows 11) with a [Nerd Font](https://www.nerdfonts.com);
+the old console window works but looks plainer.
+
+- **Logging in** with a browser (Slack, Instagram, Messenger) uses Chrome, Brave, Chromium or Vivaldi if you have one,
+  else Edge, which comes with Windows.
+- **Attachments:** the file picker is the usual Windows dialog; copy files in Explorer or take a screenshot
+  (Win+Shift+S) and paste it into the chat. Dragging files into Windows Terminal works too.
+- **Notifications** are Windows notifications. tuimessenger registers its name for them once, for your user only
+  (`HKCU\Software\Classes\AppUserModelId\tuimessenger`).
+- **Images** are drawn with sixels in Windows Terminal (1.22 or newer; it comes with Windows 11), in the chat and
+  full screen (Space on a photo). Elsewhere they're coloured blocks and Space opens a photo in your image viewer.
+  `image_protocol: ansi` keeps the blocks; `image_protocol: sixel` turns sixels on in other terminals that draw them.
+- **GIFs, videos and voice messages** play with [mpv](https://mpv.io) or ffplay when they're on your `PATH`
+  (`scoop install mpv ffmpeg`), otherwise in your default player.
+- **Keys:** Ctrl+; and Ctrl+m need the kitty keyboard protocol, which Windows consoles don't have: use Alt+v for
+  visual mode. Ctrl+j adds a new line in any console; Shift+Enter and Alt+Enter usually do too.
+- **Not there yet:** Signal (its Rust library isn't built for Windows yet) and `tuimessenger service` (the backend
+  runs inside the app while it's open, which is the default everywhere).
+
 ## Security and privacy
 
 - **No third-party server in between.** The bridges run inside tuimessenger on your machine and connect straight to
@@ -141,7 +173,8 @@ Every key can be changed in [`tuimessenger.yaml`](docs/config.md#keys).
   device), Signal end-to-end encrypted the same way, Telegram over MTProto, Slack and Instagram over HTTPS, and
   Messenger over HTTPS, with its encrypted chats end-to-end encrypted like WhatsApp's.
 - **Not encrypted at rest.** Chats, media and network sessions (keys and cookies, never passwords) sit unencrypted
-  in the [data folder](#where-things-are), readable only by your user. Use full-disk encryption (FileVault, LUKS).
+  in the [data folder](#where-things-are), readable only by your user. Use full-disk encryption (FileVault, LUKS,
+  BitLocker).
 - **Logs are detailed** and can include message details. They're readable only by your user, but read through them
   before attaching them to a bug report.
 - **The backend only listens on this computer** (`127.0.0.1:8008`) and needs the password you chose (only a bcrypt
@@ -166,7 +199,17 @@ make vet
 
 Without `goolm`, the build looks for the libolm C library (`olm/olm.h not found`).
 
-Releases: a `vX.Y.Z` tag on `main` builds the binaries for macOS and Linux, publishes the GitHub release and updates
+For Windows, cross-compile from Linux with MinGW (the result needs only Windows' own DLLs):
+
+```sh
+sudo apt install gcc-mingw-w64-x86-64
+GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc \
+  go build -tags goolm,sqlite_fts5 -o tuimessenger.exe ./cmd/tuimessenger
+```
+
+or build on Windows with a MinGW-w64 `gcc` on your `PATH` (e.g. from [MSYS2](https://www.msys2.org)).
+
+Releases: a `vX.Y.Z` tag on `main` builds the binaries for macOS, Linux and Windows, publishes the GitHub release and updates
 the Homebrew formula (`.github/workflows/release.yml`).
 
 ## What's next

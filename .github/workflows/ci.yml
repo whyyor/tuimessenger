@@ -35,6 +35,74 @@ jobs:
       - name: build
         run: make build && ./tuimessenger version
 
+  windows-build:
+    # Cross-compiled with Ubuntu's MinGW (win32 threads): the .exe then needs only Windows' own DLLs, nothing to
+    # install next to it. Signal is left out on Windows for now (no libsignal_ffi build for it yet).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: MinGW
+        run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64
+      - name: build
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "1"
+          CC: x86_64-w64-mingw32-gcc
+        run: go build -tags goolm,sqlite_fts5 -o tuimessenger.exe ./cmd/tuimessenger
+      - name: only system DLLs
+        run: |
+          dlls=$(x86_64-w64-mingw32-objdump -p tuimessenger.exe | awk '/DLL Name/ {print tolower($3)}' | sort -u)
+          echo "$dlls"
+          extra=$(echo "$dlls" | grep -v -x -e kernel32.dll -e msvcrt.dll -e ws2_32.dll -e advapi32.dll -e user32.dll || true)
+          if [ -n "$extra" ]; then echo "needs DLLs that don't come with Windows: $extra"; exit 1; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tuimessenger-windows-amd64
+          path: tuimessenger.exe
+          if-no-files-found: error
+
+  windows-test:
+    runs-on: windows-latest
+    needs: windows-build
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2, pinned: third-party
+        id: msys2
+        with:
+          msystem: MINGW64
+          install: mingw-w64-x86_64-gcc
+          path-type: inherit
+      - name: gcc on PATH (cgo, for SQLite and WebP)
+        shell: pwsh
+        env:
+          MSYS2_LOCATION: ${{ steps.msys2.outputs.msys2-location }}
+        run: echo "$env:MSYS2_LOCATION\mingw64\bin" >> $env:GITHUB_PATH
+      - name: install.ps1 parses (Windows PowerShell 5.1 and PowerShell 7)
+        run: |
+          for shell in powershell pwsh; do
+            "$shell" -NoProfile -Command '$e = $null; [void][Management.Automation.Language.Parser]::ParseFile("$PWD\install.ps1", [ref]$null, [ref]$e); if ($e) { $e; exit 1 }'
+          done
+      - name: vet
+        run: go vet -tags goolm,sqlite_fts5 ./...
+      - name: test
+        # Tests that fake Unix tools, symlinks or file modes skip themselves on Windows.
+        run: go test -tags goolm,sqlite_fts5 ./...
+      - uses: actions/download-artifact@v8
+        with:
+          name: tuimessenger-windows-amd64
+      - name: run
+        run: ./tuimessenger.exe version
+
   privacy:
     # Secrets and personal data (phone numbers, chat-network IDs, home paths…) in every commit of the checked-out
     # history (HEAD: the PR and main), with that history's own rules in .gitleaks.toml. Not --all: other branches

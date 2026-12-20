@@ -2,10 +2,14 @@ package tui
 
 import (
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestHomeShort(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sets HOME, which Windows doesn't use for the home folder")
+	}
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	for path, want := range map[string]string{

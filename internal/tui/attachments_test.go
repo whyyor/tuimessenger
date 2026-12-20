@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,9 @@ type sentFile struct {
 }
 
 func TestAttachCaptionAndSend(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("drops escaped the Unix way; Windows paths are full of backslashes")
+	}
 	var mu sync.Mutex
 	var sent []sentFile
 	done := make(chan struct{}, 4)
