@@ -182,6 +182,8 @@ github.com/vmihailenco/msgpack/v5 v5.2.0/go.mod h1:fEM7KuHcnm0GvDCztRpw9hV0PuoO2
 github.com/vmihailenco/tagparser v0.1.2/go.mod h1:OeAg3pn3UbLjkWt+rN9oFYB6u/cQgqMEUPoW2WPyhdI=
 github.com/vmihailenco/tagparser/v2 v2.0.0 h1:y09buUbR+b5aycVFQs/g70pqKVZNBmxwAhO7/IwNM9g=
 github.com/vmihailenco/tagparser/v2 v2.0.0/go.mod h1:Wri+At7QHww0WTrCBeu4J6bNtoV6mEfg5OIWRZA9qds=
+github.com/whyyor/mautrix-whatsapp v0.2611.1-0.20261222163757-dac076e429f2 h1:KNg6dGUzl7Vi8JtjevjYqOEAuPAFB9jJDtwubONcO+s=
+github.com/whyyor/mautrix-whatsapp v0.2611.1-0.20261222163757-dac076e429f2/go.mod h1:DJDDi6P1GcLhn45sfUETcjujXR0IrCoojS744H/hUkk=
 github.com/xyproto/randomstring v1.2.0 h1:y7PXAEBM3XlwJjPG2JQg4voxBYZ4+hPgRdGKCfU8wik=
 github.com/xyproto/randomstring v1.2.0/go.mod h1:rgmS5DeNXLivK7YprL0pY+lTuhNQW3iGxZ18UQApw/E=
 github.com/yuin/goldmark v1.4.13/go.mod h1:6yULJ656Px+3vBD8DxQVa3kxgyrAnzto9xy5taEt/CY=
@@ -199,8 +201,6 @@ go.mau.fi/mautrix-slack v0.2611.0 h1:5QUVIusMLxfIAhBhTQAocBFedIYoebv5M6Nny/1vwP0
 go.mau.fi/mautrix-slack v0.2611.0/go.mod h1:3laV9hXcM9quLG/Gaha1ILPRmo3O5soErmZuGwrnt4w=
 go.mau.fi/mautrix-telegram v0.2611.0 h1:710YLU00J+CDqeCtaLLyfOgG+9TT+ibWm94CXeXLxzw=
 go.mau.fi/mautrix-telegram v0.2611.0/go.mod h1:8uv3BDqOFJGzvR49WNvAMr4WP0xT6WINBXwJB4dKXAU=
-go.mau.fi/mautrix-whatsapp v0.2611.0 h1:wdzdsdOdVup6WniG5f08BkBz80P1lAL7h5f3C+UAKtY=
-go.mau.fi/mautrix-whatsapp v0.2611.0/go.mod h1:DJDDi6P1GcLhn45sfUETcjujXR0IrCoojS744H/hUkk=
 go.mau.fi/mauview v0.3.0 h1:GQg0+mIjF3WiDpgHAq9rMFKtRCwMkx4l55JYY3NVyZA=
 go.mau.fi/mauview v0.3.0/go.mod h1:uySnpp4+nF0zV9YKrpHfwoPZ8SXWJ5Uh4RXfZP6ZZ0s=
 go.mau.fi/util v0.11.1 h1:TOxiPZ0XLkpp3CBItIocTnW6rBsGv4fVLa70iBMTXh0=

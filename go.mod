@@ -116,3 +116,5 @@ require (
 replace github.com/imroc/req/v3 => github.com/beeper/req/v3 v3.0.0-20260925135712-b49593750e56
 
 replace github.com/slack-go/slack => github.com/beeper/slackgo v0.0.0-20261109170826-c51406334f5e
+
+replace go.mau.fi/mautrix-whatsapp => github.com/whyyor/mautrix-whatsapp v0.2611.1-0.20261222163757-dac076e429f2
