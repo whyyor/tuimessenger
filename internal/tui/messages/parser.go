@@ -315,5 +315,5 @@ var bridgeNoise = map[string]bool{
 
 func isBridgeNoise(evt *database.Event) bool {
 	content := evt.GetMautrixContent().AsMessage()
-	return content != nil && content.MsgType == event.MsgNotice && bridgeNoise[content.Body]
+	return content != nil && content.MsgType == event.MsgNotice && (bridgeNoise[content.Body] || isWhatsAppDualUpload(evt))
 }
