@@ -27,7 +27,7 @@ var ColorBackground, ColorText = tcell.ColorDefault, tcell.ColorDefault
 // colorTargets are the variables each colour key sets.
 func colorTargets() map[string][]*tcell.Color {
 	return map[string][]*tcell.Color{
-		"background":             {&ColorBackground},
+		"background":             {&ColorBackground, &messages.ImageBackground},
 		"text":                   {&ColorText},
 		"accent":                 {&ColorComposerBar},
 		"selection":              {&messages.SelectionBackground, &ColorHighlight},

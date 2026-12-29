@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -294,6 +295,9 @@ func TestThemeBackground(t *testing.T) {
 // A Ctrl+p change of a key tuimessenger.yaml sets is written into that file (comments kept), so the file doesn't undo
 // it at the next start; keys the file doesn't set leave it alone. A link into dotfiles stays a link.
 func TestCtrlPWritesPinnedKeys(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need Developer Mode on Windows")
+	}
 	ts, _, _ := fakeToasts(t)
 	path := keepStyle(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

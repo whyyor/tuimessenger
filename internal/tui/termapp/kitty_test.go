@@ -3,6 +3,7 @@ package termapp
 import (
 	"bytes"
 	"io"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -117,6 +118,9 @@ func (f *fakeTty) output() string {
 
 // The keys from issue #43 arrive in tcell as the keys tuimessenger handles, including a report split over reads.
 func TestKittyKeysReachTcell(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the kitty keyboard translation needs a Unix tty")
+	}
 	t.Setenv("TERM", "xterm-256color")
 	fake := newFakeTty()
 	keys := &kittyTty{Tty: fake, push: true}

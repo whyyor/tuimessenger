@@ -5,6 +5,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
+	"io/fs"
 	"sync"
 	"sync/atomic"
 
@@ -16,7 +17,23 @@ import (
 //go:embed upgrades/*.sql
 var upgradeFiles embed.FS
 
-var upgradeTable = dbutil.BuildUpgradeTable().WithFSPath(upgradeFiles, "upgrades").Finish()
+// upgradeTable reads the files from the upgrades folder's root: given a folder, dbutil joins it to each name with
+// filepath.Join, which on Windows makes "upgrades\00-latest.sql", a path embed.FS doesn't have (it always uses /).
+var upgradeTable = dbutil.BuildUpgradeTable().WithFS(upgradesDir()).Finish()
+
+func upgradesDir() interface {
+	fs.ReadFileFS
+	fs.ReadDirFS
+} {
+	sub, err := fs.Sub(upgradeFiles, "upgrades")
+	if err != nil {
+		panic(err)
+	}
+	return sub.(interface {
+		fs.ReadFileFS
+		fs.ReadDirFS
+	})
+}
 
 // Store is our own SQLite database, separate from each bridge's database.
 type Store struct {

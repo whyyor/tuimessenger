@@ -8,6 +8,7 @@ timestamps, notifications…) and keys.
 | | Path |
 |---|---|
 | macOS and Linux | `~/.config/tuimessenger/tuimessenger.yaml` |
+| Windows | `%APPDATA%\tuimessenger\tuimessenger.yaml` |
 | with `XDG_CONFIG_HOME` | `$XDG_CONFIG_HOME/tuimessenger/tuimessenger.yaml` |
 | anywhere else | set `TUIMESSENGER_CONFIG=/path/to/tuimessenger.yaml` |
 
@@ -82,7 +83,7 @@ keeps one, Escape puts the old one back. **Ctrl+p → Theme mode** switches betw
 
 ### Your own theme
 
-Put it in `~/.config/tuimessenger/themes/<name>.json` (next to `tuimessenger.yaml`) and set `theme: <name>`. It uses
+Put it in `~/.config/tuimessenger/themes/<name>.json` (`%APPDATA%\tuimessenger\themes\` on Windows; next to `tuimessenger.yaml`) and set `theme: <name>`. It uses
 [opencode's theme format](https://opencode.ai/docs/themes/), so opencode themes work as they are:
 
 ```json
@@ -204,7 +205,7 @@ Generated from tuimessenger's code, so it's always complete.
 | `disable_notifications` | `false` | `true`, `false` | No desktop notifications. |
 | `disable_show_urls` | `false` | `true`, `false` | Don't show a link's address after its text when they differ. |
 | `inline_url_mode` | `auto` | `auto`, `enable`, `disable` | Clickable links (OSC 8): auto turns them on in terminals known to support them (Ghostty, kitty, iTerm2, foot, VTE). |
-| `image_protocol` | `auto` | `auto`, `kitty`, `ansi` | How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…), ansi uses coloured half-blocks everywhere. |
+| `image_protocol` | `auto` | `auto`, `kitty`, `sixel`, `ansi` | How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…) and sixels in Windows Terminal, sixel uses sixels (foot, xterm, mlterm…), ansi uses coloured half-blocks everywhere. |
 | `enable_panels` | `false` | `true`, `false` | Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own. |
 | `show_logged_out` | `false` | `true`, `false` | Show the chats of networks you're logged out of, dimmed, in the chat list and Ctrl+k; they're hidden by default and stay saved either way. |
 | `profile` | `all` | `all` or a name from [`profiles`](#profiles) | The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles. |

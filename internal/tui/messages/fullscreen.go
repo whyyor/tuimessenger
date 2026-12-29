@@ -19,15 +19,9 @@ const fullscreenImageID = 0xfffffe
 // animated stickers), shrunk to at most maxW x maxH pixels so a huge photo
 // doesn't flood the tty, and PNG-encoded as the kitty protocol requires.
 func FullscreenPNG(data []byte, maxW, maxH int) (pngData []byte, w, h int, err error) {
-	img, _, err := image.Decode(bytes.NewReader(data))
+	img, err := decodeAnyImage(data)
 	if err != nil {
-		frame, ffErr := ffmpegFirstFramePNG(data)
-		if ffErr != nil {
-			return nil, 0, 0, err
-		}
-		if img, err = png.Decode(bytes.NewReader(frame)); err != nil {
-			return nil, 0, 0, err
-		}
+		return nil, 0, 0, err
 	}
 	if b := img.Bounds(); maxW > 0 && maxH > 0 && (b.Dx() > maxW || b.Dy() > maxH) {
 		img = imaging.Fit(img, maxW, maxH, imaging.Lanczos)
@@ -83,4 +77,17 @@ func WriteFullscreen(w io.Writer, pngData []byte, cols, rows, termCols, termRows
 // ClearFullscreen frees the viewer's image and leaves the alternate screen.
 func ClearFullscreen(w io.Writer) {
 	_, _ = fmt.Fprintf(w, "\x1b_Ga=d,d=I,q=2,i=%d\x1b\\\x1b[2J\x1b[?25h\x1b[?1049l", fullscreenImageID)
+}
+
+// decodeAnyImage decodes what Go can, and the first frame of the rest (animated WebP stickers) with ffmpeg.
+func decodeAnyImage(data []byte) (image.Image, error) {
+	img, _, err := image.Decode(bytes.NewReader(data))
+	if err == nil {
+		return img, nil
+	}
+	frame, ffErr := ffmpegFirstFramePNG(data)
+	if ffErr != nil {
+		return nil, err
+	}
+	return png.Decode(bytes.NewReader(frame))
 }

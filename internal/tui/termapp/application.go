@@ -75,6 +75,11 @@ func (app *Application) SetRedrawTicker(tick time.Duration) {
 	app.redrawTicker = time.NewTicker(tick)
 }
 
+// afterShower is a root that draws straight to the terminal once tcell has shown a frame (sixel images).
+type afterShower interface {
+	AfterShow(screen tcell.Screen)
+}
+
 func (app *Application) Start() error {
 	if app.root == nil {
 		return errors.New("root component not set")
@@ -194,6 +199,9 @@ func (app *Application) Start() error {
 			screen.HideCursor()
 			app.root.Draw(screen)
 			screen.Show()
+			if as, ok := app.root.(afterShower); ok {
+				as.AfterShow(screen)
+			}
 		}
 	}
 }

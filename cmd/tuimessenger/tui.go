@@ -45,11 +45,17 @@ func keepCrashTrace(logDir string) {
 	_ = debug.SetCrashOutput(f, debug.CrashOptions{})
 }
 
-// defaultLogDir is ~/Library/Logs/tuimessenger on macOS and ~/.local/state/tuimessenger elsewhere.
+// defaultLogDir is ~/Library/Logs/tuimessenger on macOS, %LOCALAPPDATA%\tuimessenger\logs on Windows and
+// ~/.local/state/tuimessenger elsewhere.
 func defaultLogDir() string {
 	home, _ := os.UserHomeDir()
 	if runtime.GOOS == "darwin" {
 		return filepath.Join(home, "Library", "Logs", "tuimessenger")
+	}
+	if runtime.GOOS == "windows" {
+		if dir, err := os.UserCacheDir(); err == nil {
+			return filepath.Join(dir, "tuimessenger", "logs")
+		}
 	}
 	if dir := os.Getenv("XDG_STATE_HOME"); dir != "" {
 		return filepath.Join(dir, "tuimessenger")

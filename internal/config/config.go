@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"slices"
 
 	"gopkg.in/yaml.v3"
@@ -90,7 +91,9 @@ func Load(path string) (*Config, error) {
 		return nil, err
 	}
 	// It holds secrets like the Telegram keys, so refuse to use it if other users on this machine can read it.
-	if info.Mode().Perm()&0o077 != 0 {
+	// Windows has no Unix modes (Go reports every file as 0666); there the data folder under %LOCALAPPDATA% is
+	// private to the user through its ACL.
+	if runtime.GOOS != "windows" && info.Mode().Perm()&0o077 != 0 {
 		return nil, fmt.Errorf("%s can be read by other users; run: chmod 600 %q", path, path)
 	}
 	data, err := os.ReadFile(path)

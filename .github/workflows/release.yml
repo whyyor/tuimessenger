@@ -1,8 +1,9 @@
 name: Release
 
-# A vX.Y.Z tag on main builds a binary per OS/arch, publishes a GitHub release with checksums and updates the
-# Homebrew formula in whyyor/homebrew-tap. Pull requests touching the build, and runs by hand (Actions → Release →
-# Run workflow), do everything except publishing, so a release can't be the first time a build is tried.
+# A vX.Y.Z tag on main builds a binary per OS/arch (Windows cross-compiled, the rest native), publishes a GitHub
+# release with checksums and updates the Homebrew formula in whyyor/homebrew-tap. Pull requests touching the build,
+# and runs by hand (Actions → Release → Run workflow), do everything except publishing, so a release can't be the
+# first time a build is tried.
 on:
   push:
     tags: ["v*"]
@@ -88,8 +89,59 @@ jobs:
           path: tuimessenger_*.tar.gz
           if-no-files-found: error
 
+  build-windows:
+    # Cross-compiled with Ubuntu's MinGW: only Windows' own DLLs needed. Without Signal for now: its Rust library
+    # (libsignal_ffi) isn't built for Windows yet.
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: MinGW
+        run: sudo apt-get update -q && sudo apt-get install -y -q gcc-mingw-w64-x86-64 zip
+      - name: build
+        env:
+          GOOS: windows
+          GOARCH: amd64
+          CGO_ENABLED: "1"
+          CC: x86_64-w64-mingw32-gcc
+        run: go build -tags goolm,sqlite_fts5 -ldflags "-X main.version=$VERSION" -o tuimessenger.exe ./cmd/tuimessenger
+      - name: package
+        run: |
+          name="tuimessenger_${VERSION:-dev}_windows_amd64"
+          mkdir "$name"
+          cp tuimessenger.exe LICENSE THIRD_PARTY_NOTICES.md README.md "$name/"
+          zip -qr "$name.zip" "$name"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-amd64
+          path: tuimessenger_*.zip
+          if-no-files-found: error
+
+  check-windows:
+    needs: build-windows
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-amd64
+      - name: run
+        run: |
+          7z x -y -bso0 tuimessenger_*_windows_amd64.zip
+          exe=$(ls tuimessenger_*_windows_amd64/tuimessenger.exe)
+          "$exe" version
+          if [ -n "$VERSION" ]; then "$exe" version | grep -q "^tuimessenger $VERSION "; fi
+
   publish:
-    needs: build
+    needs: [build, build-windows, check-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -108,7 +160,7 @@ jobs:
           merge-multiple: true
       - name: checksums
         working-directory: dist
-        run: sha256sum tuimessenger_*.tar.gz > checksums.txt && cat checksums.txt
+        run: sha256sum tuimessenger_*.tar.gz tuimessenger_*.zip > checksums.txt && cat checksums.txt
       - name: formula
         run: scripts/homebrew-formula.sh "$TAG" dist/checksums.txt > tuimessenger.rb && ruby -c tuimessenger.rb
       - name: GitHub release
@@ -121,7 +173,8 @@ jobs:
           case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
           gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "$GITHUB_REF_NAME" $pre
       - name: Homebrew tap
-        if: ${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
+        # Only from whyyor/tuimessenger: forks have no deploy key for the tap.
+        if: ${{ github.repository == 'whyyor/tuimessenger' && github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
         env:
           # Deploy key with write access to whyyor/homebrew-tap only.
           TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}

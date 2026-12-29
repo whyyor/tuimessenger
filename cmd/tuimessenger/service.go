@@ -65,6 +65,9 @@ func runService(args []string) int {
 }
 
 func installService(dataDir, logDir string) error {
+	if !service.Supported {
+		return service.ErrUnsupported
+	}
 	exe, err := stableExecutable()
 	if err != nil {
 		return err

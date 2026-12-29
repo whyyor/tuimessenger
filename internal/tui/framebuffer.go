@@ -9,6 +9,7 @@ import (
 	"github.com/mattn/go-runewidth"
 	"go.mau.fi/mauview"
 
+	"github.com/whyyor/tuimessenger/internal/tui/messages"
 	"github.com/whyyor/tuimessenger/internal/tui/widget"
 )
 
@@ -45,8 +46,12 @@ func RequestRepaint() {
 func (br *bufferedRoot) Draw(screen mauview.Screen) {
 	br.buf.begin(screen)
 	br.inner.Draw(&br.buf)
+	repaint := repaintNext.Swap(false)
+	if repaint || messages.TakeSixelScreenLost() {
+		br.buf.shownSixels = nil // the terminal is (about to be) cleared: draw every image again
+	}
 	br.buf.flush(screen)
-	if repaintNext.Swap(false) {
+	if repaint {
 		if s, ok := screen.(interface{ Sync() }); ok {
 			s.Sync()
 		}
@@ -97,6 +102,17 @@ type frameBuffer struct {
 	// bg is each cell's panel background (see paintBackground): what a cell
 	// that keeps the terminal's own background (ColorDefault) gets instead.
 	bg []tcell.Color
+
+	// Sixel images (see messages.SixelActive): imageCell is the frame's placement index+1 for each cell an image
+	// covers, shownSixels the placements on the terminal now (their cells locked), pendingSixels those to draw after
+	// tcell shows this frame.
+	imageCell     []int32
+	placements    []sixelPlacement
+	redraw        []bool // per placement: a cell of it isn't locked, so it must be drawn again
+	sixelLocked   []bool // cells locked under an image (not an emoji's right half)
+	erase         []messages.CellRun
+	shownSixels   map[sixelPlacement]bool
+	pendingSixels []sixelPlacement
 }
 
 func (fb *frameBuffer) begin(real mauview.Screen) {
@@ -107,6 +123,9 @@ func (fb *frameBuffer) begin(real mauview.Screen) {
 		fb.cells = make([]frameCell, w*h)
 		fb.locked = make([]bool, w*h)
 		fb.bg = make([]tcell.Color, w*h)
+		fb.imageCell = make([]int32, w*h)
+		fb.sixelLocked = make([]bool, w*h)
+		fb.shownSixels = nil // tcell dropped its locks with the resize
 	}
 	clear(fb.bg) // ColorDefault is 0
 	fb.style = tcell.StyleDefault
@@ -122,11 +141,25 @@ type cellLocker interface {
 
 func (fb *frameBuffer) flush(real mauview.Screen) {
 	locker, canLock := real.(cellLocker)
+	fb.placements = fb.placements[:0]
+	if canLock && sixelActive() {
+		fb.placeSixels()
+	} else {
+		clear(fb.imageCell)
+	}
+	fb.redraw = append(fb.redraw[:0], make([]bool, len(fb.placements))...)
 	for y := 0; y < fb.h; y++ {
 		for x := 0; x < fb.w; x++ {
 			i := y*fb.w + x
 			c := &fb.cells[i]
 			style := themedOn(c.style, fb.bg[i])
+			if p := fb.imageCell[i]; p > 0 {
+				if fb.locked[i] && fb.shownSixels[fb.placements[p-1]] {
+					continue // the image is on screen here already; tcell stays off it
+				}
+				// A new or moved image: the cell is blanked now and locked once the image is drawn (drawSixels).
+				fb.redraw[p-1] = true
+			}
 			if c.tail && canLock {
 				// The emoji to the left covers this column on screen; tcell must not draw over it.
 				if !fb.locked[i] {
@@ -139,6 +172,16 @@ func (fb *frameBuffer) flush(real mauview.Screen) {
 			if fb.locked[i] {
 				locker.LockRegion(x, y, 1, 1, false)
 				fb.locked[i] = false
+				if fb.sixelLocked[i] {
+					// Wipe the image here before tcell repaints the cell: not every terminal erases a sixel when text
+					// is written over it.
+					fb.sixelLocked[i] = false
+					if n := len(fb.erase); n > 0 && fb.erase[n-1].Y == y && fb.erase[n-1].X+fb.erase[n-1].N == x {
+						fb.erase[n-1].N++
+					} else {
+						fb.erase = append(fb.erase, messages.CellRun{X: x, Y: y, N: 1})
+					}
+				}
 			}
 			main, comb := c.main, c.comb
 			if !canLock && x+1 < fb.w && fb.cells[i+1].tail {
@@ -155,6 +198,20 @@ func (fb *frameBuffer) flush(real mauview.Screen) {
 	} else {
 		real.HideCursor()
 	}
+	if len(fb.erase) > 0 {
+		eraseCells(fb.erase)
+		fb.erase = fb.erase[:0]
+	}
+	shown := make(map[sixelPlacement]bool, len(fb.placements))
+	fb.pendingSixels = fb.pendingSixels[:0]
+	for n, p := range fb.placements {
+		if fb.shownSixels[p] && !fb.redraw[n] {
+			shown[p] = true
+		} else {
+			fb.pendingSixels = append(fb.pendingSixels, p)
+		}
+	}
+	fb.shownSixels = shown
 }
 
 // themed paints the theme's background and text where a cell uses the terminal's own (ColorDefault), so a theme

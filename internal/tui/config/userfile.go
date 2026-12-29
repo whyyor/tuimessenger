@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -28,13 +29,19 @@ const SchemaURL = "https://raw.githubusercontent.com/whyyor/tuimessenger/main/do
 const DocsURL = "https://github.com/whyyor/tuimessenger/blob/main/docs/config.md"
 
 // UserFilePath is $TUIMESSENGER_CONFIG, else $XDG_CONFIG_HOME/tuimessenger/tuimessenger.yaml, else
-// ~/.config/tuimessenger/tuimessenger.yaml (on macOS too, like most terminal apps).
+// ~/.config/tuimessenger/tuimessenger.yaml (on macOS too, like most terminal apps), and on Windows
+// %APPDATA%\tuimessenger\tuimessenger.yaml.
 func UserFilePath() string {
 	if path := os.Getenv("TUIMESSENGER_CONFIG"); path != "" {
 		return path
 	}
 	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
 		return filepath.Join(dir, "tuimessenger", UserFileName)
+	}
+	if runtime.GOOS == "windows" {
+		if dir, err := os.UserConfigDir(); err == nil {
+			return filepath.Join(dir, "tuimessenger", UserFileName)
+		}
 	}
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".config", "tuimessenger", UserFileName)

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -45,6 +46,9 @@ func TestFilesFromURIList(t *testing.T) {
 
 // readClipboard runs the real tool: a fake wl-paste on PATH answers like the Wayland one.
 func TestReadClipboardRunsTool(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("wl-paste and xclip; Windows reads the clipboard with PowerShell")
+	}
 	dir := t.TempDir()
 	script := `#!/bin/sh
 case "$*" in

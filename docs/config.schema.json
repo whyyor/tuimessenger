@@ -404,10 +404,11 @@
         },
         "image_protocol": {
           "default": "auto",
-          "description": "How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…), ansi uses coloured half-blocks everywhere.",
+          "description": "How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…) and sixels in Windows Terminal, sixel uses sixels (foot, xterm, mlterm…), ansi uses coloured half-blocks everywhere.",
           "enum": [
             "auto",
             "kitty",
+            "sixel",
             "ansi"
           ],
           "type": "string"

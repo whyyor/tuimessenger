@@ -288,7 +288,7 @@ func classifyNotice(text string) toastKind {
 	switch {
 	case hasPrefix("failed", "couldn't", "can't", "cannot", "no such", "invalid") || strings.Contains(lower, "failed to"):
 		return toastError
-	case hasPrefix("nothing", "no ", "that message has no", "room list not loaded", "use two slashes") ||
+	case hasPrefix("nothing", "not open", "no ", "that message has no", "room list not loaded", "use two slashes") ||
 		strings.Contains(lower, "not found"):
 		return toastWarning
 	}

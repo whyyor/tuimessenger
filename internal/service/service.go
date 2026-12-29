@@ -1,16 +1,23 @@
-// Package service installs the backend as a background service: a launchd agent on macOS, a systemd user unit on Linux.
+// Package service installs the backend as a background service: a launchd agent on macOS, a systemd user unit on Linux
+// (not available on Windows yet).
 // It starts with your login and restarts if it stops.
 package service
 
 import (
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 )
+
+// ErrUnsupported: there's no background service here (Windows, for now); the backend runs inside the app, as it does
+// by default everywhere.
+var ErrUnsupported = errors.New("the background service isn't available on Windows yet; the backend runs inside " +
+	"the app while it's open (the default), so just start tuimessenger tui")
 
 // Label names the service; on macOS it's also the plist's name.
 const Label = "com.whyyor.tuimessenger"

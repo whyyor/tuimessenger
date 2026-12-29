@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -60,6 +61,9 @@ func TestNotOurs(t *testing.T) {
 
 // opencode's own folder can be read-only (Nix, home-manager): then ~/.agents/skills, which opencode also reads.
 func TestOpencodeFallback(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a read-only folder (chmod 555) is still writable on Windows")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("root can write anywhere")
 	}

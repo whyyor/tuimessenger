@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"runtime"
 	"strings"
 	"time"
 
@@ -41,13 +42,38 @@ var browserCommands = []string{
 	"vivaldi-stable", "vivaldi", "helium-browser",
 }
 
+// windowsBrowserPaths are the same browsers' usual install locations on Windows: per machine under Program Files,
+// per user under %LOCALAPPDATA%. Edge comes with Windows, so there's always one.
+func windowsBrowserPaths(getenv func(string) string) []string {
+	apps := []string{
+		`Google\Chrome\Application\chrome.exe`,
+		`Chromium\Application\chrome.exe`,
+		`BraveSoftware\Brave-Browser\Application\brave.exe`,
+		`Microsoft\Edge\Application\msedge.exe`,
+		`Vivaldi\Application\vivaldi.exe`,
+	}
+	var paths []string
+	for _, app := range apps {
+		for _, root := range []string{getenv("ProgramFiles"), getenv("ProgramFiles(x86)"), getenv("LOCALAPPDATA")} {
+			if root != "" {
+				paths = append(paths, root+`\`+app)
+			}
+		}
+	}
+	return paths
+}
+
 // FindBrowser returns a Chromium-based browser to log in with, or "" if there is none (e.g. on a headless Pi).
 // TUIMESSENGER_BROWSER picks one explicitly.
 func FindBrowser() string {
 	if path := os.Getenv("TUIMESSENGER_BROWSER"); path != "" {
 		return path
 	}
-	for _, path := range browserPaths {
+	paths := browserPaths
+	if runtime.GOOS == "windows" {
+		paths = windowsBrowserPaths(os.Getenv)
+	}
+	for _, path := range paths {
 		if _, err := os.Stat(path); err == nil {
 			return path
 		}
