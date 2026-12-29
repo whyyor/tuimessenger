@@ -6,7 +6,7 @@ require (
 	codeberg.org/tslocum/cbind v0.1.6
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3
 	github.com/alecthomas/chroma/v2 v2.27.0
-	github.com/beeper/dummybridge v0.0.0-20260820153546-583dbf0f40c2
+	github.com/beeper/dummybridge v0.0.0-20261221160547-29b96afacf40
 	github.com/chromedp/cdproto v0.160.12
 	github.com/chromedp/chromedp v0.24.0
 	github.com/chzyer/readline v1.5.1
