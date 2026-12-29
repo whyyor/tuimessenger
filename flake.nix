@@ -1,9 +1,9 @@
 {
   description = "tuimessenger: WhatsApp, Telegram, Slack, Instagram, Messenger and Signal in one terminal app (local bridges, no Matrix server)";
 
-  # Pinned to a commit with libsignal-ffi 0.106.1, the version mautrix-signal v0.2611.0 is built against: move it
+  # Pinned to a commit with libsignal-ffi 0.109.3, the version mautrix-signal v0.2612.0 is built against: move it
   # only together with mautrix-signal.
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/619c39f6eac5d1ed6b8f073a9414baf7034b2356";
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/dc6ea0273c338051f4e9a3cbfc6f6525e1a04aa0";
 
   outputs = { self, nixpkgs }:
     let
@@ -21,7 +21,7 @@
           pname = "tuimessenger";
           inherit version;
           src = self; # tracked files only
-          vendorHash = "sha256-oQqgYfZ+v+ocdmdDEor3IfGGWMr33pxQ+qbU1ZIv0i8="; # scripts/update-vendor-hash.sh after go.mod/go.sum change or a new import
+          vendorHash = "sha256-H2gNkx7mSgM1DuHIlxCRF+Xak49NFL46KkIibukUF9s="; # scripts/update-vendor-hash.sh after go.mod/go.sum change or a new import
           nativeBuildInputs = [ pkgs.pkg-config ];
           buildInputs = [ pkgs.libsignal-ffi pkgs.zlib ];
           subPackages = [ "cmd/tuimessenger" ];

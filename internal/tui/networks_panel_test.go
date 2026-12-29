@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
+	"go.mau.fi/util/l10n"
 	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/bridgev2"
 	"rsc.io/qr"
@@ -34,12 +36,12 @@ func (f *fakeNetworks) Networks(context.Context) ([]client.Network, error) {
 	defer f.mu.Unlock()
 	signal := client.Network{Name: "signal", Setup: client.SetupTurnOn}
 	if slices.Contains(f.enabled, "signal") {
-		signal = client.Network{Name: "signal", Running: true, Flows: []bridgev2.LoginFlow{{ID: "qr", Name: "QR"}}}
+		signal = client.Network{Name: "signal", Running: true, Flows: []bridgev2.LoginFlow{{ID: "qr", Name: l10n.Unlocalized("QR")}}}
 	}
 	return []client.Network{
-		{Name: "whatsapp", Running: true, Flows: []bridgev2.LoginFlow{{ID: "qr", Name: "QR"}, {ID: "phone", Name: "Pairing code"}}},
+		{Name: "whatsapp", Running: true, Flows: []bridgev2.LoginFlow{{ID: "qr", Name: l10n.Unlocalized("QR")}, {ID: "phone", Name: l10n.Unlocalized("Pairing code")}}},
 		{Name: "telegram", Setup: client.SetupTelegramKeys},
-		{Name: "slack", Running: true, State: "CONNECTED", Flows: []bridgev2.LoginFlow{{ID: "email", Name: "Email"}},
+		{Name: "slack", Running: true, State: "CONNECTED", Flows: []bridgev2.LoginFlow{{ID: "email", Name: l10n.Unlocalized("Email")}},
 			Logins: []client.NetworkLogin{{ID: "T1-U1", Name: "Acme - me@acme.test", State: "CONNECTED"}}},
 		signal,
 	}, nil
@@ -48,7 +50,7 @@ func (f *fakeNetworks) SetNetworkSetting(context.Context, string, string, bool) 
 func (f *fakeNetworks) StartLogin(_ context.Context, network, flowID string) (*client.LoginStep, error) {
 	return &client.LoginStep{LoginID: "L1", Step: &bridgev2.LoginStep{Type: bridgev2.LoginStepTypeUserInput, StepID: "phone",
 		UserInputParams: &bridgev2.LoginUserInputParams{Fields: []bridgev2.LoginInputDataField{
-			{Type: bridgev2.LoginInputFieldTypePhoneNumber, ID: "phone", Name: "Phone number"}}}}}, nil
+			{Type: bridgev2.LoginInputFieldTypePhoneNumber, ID: "phone", Name: l10n.Unlocalized("Phone number")}}}}}, nil
 }
 func (f *fakeNetworks) SubmitLogin(_ context.Context, _ string, _ *bridgev2.LoginStep, input map[string]string) (*client.LoginStep, error) {
 	f.mu.Lock()
@@ -370,5 +372,36 @@ func TestNetworksPanelRefreshesStates(t *testing.T) {
 	case <-done:
 	case <-time.After(time.Second):
 		t.Fatal("the refresh kept going after the panel closed")
+	}
+}
+
+// A choice shows its label but submits its value, also after the step came over the API as JSON.
+func TestLoginSelectShowsLabelSubmitsValue(t *testing.T) {
+	sent := bridgev2.LoginStep{Type: bridgev2.LoginStepTypeUserInput, StepID: "method",
+		UserInputParams: &bridgev2.LoginUserInputParams{Fields: []bridgev2.LoginInputDataField{{
+			Type: bridgev2.LoginInputFieldTypeSelect, ID: "method", Name: l10n.Unlocalized("Method"), DefaultValue: "sms",
+			Options: []bridgev2.LoginInputOption{
+				{Value: "app", Label: l10n.Unlocalized("Authenticator app")},
+				{Value: "sms", Label: l10n.Unlocalized("Text message")},
+			}}}}}
+	data, err := json.Marshal(&sent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var step bridgev2.LoginStep
+	if err = json.Unmarshal(data, &step); err != nil {
+		t.Fatal(err)
+	}
+	p := &NetworksPanel{login: &client.LoginStep{Step: &step}}
+	p.prepareStepLocked()
+	if len(p.fields) != 1 || p.fields[0].label != "Method" {
+		t.Fatalf("fields: %+v", p.fields)
+	}
+	f := p.fields[0]
+	if got := f.options[f.option].Label.Text; got != "Text message" {
+		t.Errorf("shown: %q", got)
+	}
+	if got := f.value(); got != "sms" {
+		t.Errorf("submitted: %q", got)
 	}
 }

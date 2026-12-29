@@ -188,7 +188,7 @@ the old console window works but looks plainer.
 
 ## Building
 
-Go 1.26+ and a C compiler (cgo, for SQLite). Always build with the `goolm` and `sqlite_fts5` tags (the Makefile does
+Go 1.27+ and a C compiler (cgo, for SQLite). Always build with the `goolm` and `sqlite_fts5` tags (the Makefile does
 this):
 
 ```sh

@@ -323,3 +323,23 @@ func TestWindowsBrowserPaths(t *testing.T) {
 		t.Errorf("no environment: %q", got)
 	}
 }
+
+// Meta's logins come with a helper script but only need cookies: attaching to the page to run it brings captchas.
+func TestNeedsPage(t *testing.T) {
+	cookies := []bridgev2.LoginCookieField{cookieField("c_user")}
+	special := []bridgev2.LoginCookieField{{ID: "auth_token", Required: true,
+		Sources: []bridgev2.LoginCookieFieldSource{{Type: bridgev2.LoginCookieTypeSpecial, Name: "auth_token"}}}}
+	for name, c := range map[string]struct {
+		params bridgev2.LoginCookiesParams
+		want   bool
+	}{
+		"cookies":                   {bridgev2.LoginCookiesParams{Fields: cookies}, false},
+		"cookies and helper script": {bridgev2.LoginCookiesParams{Fields: cookies, ExtractJS: "x", InitJS: "y"}, false},
+		"script is required":        {bridgev2.LoginCookiesParams{Fields: cookies, ExtractJS: "x", JSRequired: true}, true},
+		"value from the script":     {bridgev2.LoginCookiesParams{Fields: special, ExtractJS: "x"}, true},
+	} {
+		if got := needsPage(&c.params); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+}
