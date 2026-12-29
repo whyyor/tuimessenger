@@ -663,6 +663,11 @@ func (msg *FileMessage) Draw(screen mauview.Screen, uiMsg *UIMessage) {
 			}
 			rows = msg.kittyRows
 			drewKitty = true
+		} else if len(msg.kittyPNG) == 0 && !kittyTransmitted(msg.URL.String()) {
+			// It has to be made anew (zoom, theme) and our copy was dropped: fetch it again, keep its space.
+			msg.downloaded = false
+			msg.DownloadPreview(uiMsg)
+			rows, drewKitty = msg.kittyRows, true
 		}
 		// Terminal refused; fall back to text until the next recalculation.
 	}

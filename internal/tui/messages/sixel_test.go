@@ -129,7 +129,10 @@ func TestSixelPalettize(t *testing.T) {
 			src.SetNRGBA(x, y, c)
 		}
 	}
-	pix := sixelPalettize(src)
+	pix, blended := sixelPalettize(src, color.RGBA{A: 0xff})
+	if blended {
+		t.Error("only solid and see-through pixels, but reported as mixed with the background")
+	}
 	if len(pix.Palette) != 256 {
 		t.Fatalf("palette of %d", len(pix.Palette))
 	}

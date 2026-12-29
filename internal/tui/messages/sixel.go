@@ -99,12 +99,38 @@ func SixelUsable(protocolPref string) bool {
 
 // sixelImage is a message image ready to draw: scaled to its cell box and reduced to a palette.
 type sixelImage struct {
-	img          *kittyImage
-	cols, rows   int
-	cellW, cellH int
-	pix          *image.Paletted // index transparentIndex is see-through
-	full         []byte          // the whole image as sixel data, made on first use
-	used         uint64          // sixelUses when last drawn or placed
+	img      *kittyImage
+	spec     sixelSpec
+	blended  bool            // has half-transparent pixels, mixed with spec.background
+	pix      *image.Paletted // index transparentIndex is see-through
+	full     []byte          // the whole image as sixel data, made on first use
+	crop     image.Rectangle // the part last drawn when only some of it is visible, and its sixel data
+	cropData []byte
+	used     uint64 // sixelUses when last drawn or placed
+}
+
+// fits reports whether the prepared picture is right for spec; the background only matters if it was mixed in.
+func (s *sixelImage) fits(spec sixelSpec) bool {
+	if !s.blended {
+		spec.background = s.spec.background
+	}
+	return s.spec == spec
+}
+
+// data is the part crop of the picture as sixel data; sixelLock is held.
+func (s *sixelImage) data(crop image.Rectangle) []byte {
+	switch {
+	case crop.Empty():
+		return nil
+	case crop == s.pix.Bounds():
+		if s.full == nil {
+			s.full = encodeSixel(s.pix, crop)
+		}
+		return s.full
+	case s.cropData == nil || crop != s.crop:
+		s.crop, s.cropData = crop, encodeSixel(s.pix, crop)
+	}
+	return s.cropData
 }
 
 const (
@@ -113,13 +139,35 @@ const (
 	maxSixelImages = 32
 )
 
-type sixelSize struct{ cols, rows int }
+// sixelSpec is what a picture is prepared for: its cell box, a cell's pixel size (a font zoom changes it) and the
+// colour behind it.
+type sixelSpec struct {
+	cols, rows   int
+	cellW, cellH int
+	background   color.RGBA
+}
+
+// ImageBackground is the theme's background, which half-transparent pixels are mixed with; black when the theme
+// leaves the background to the terminal (ColorDefault), whose colour we don't know.
+var ImageBackground = tcell.ColorDefault
+
+func imageBackground() color.RGBA {
+	r, g, b := ImageBackground.TrueColor().RGB()
+	if r < 0 {
+		return color.RGBA{A: 0xff}
+	}
+	return color.RGBA{uint8(r), uint8(g), uint8(b), 0xff}
+}
+
+// cellSize is swapped in tests.
+var cellSize = sixelCellSize
 
 var (
 	sixelLock    sync.Mutex
 	sixelImages  = map[uint32]*sixelImage{}
-	sixelPending = map[uint32]sixelSize{} // being prepared in the background, at this size
+	sixelPending = map[uint32]sixelSpec{} // being prepared in the background, for this
 	sixelFailed  = map[uint32]bool{}      // couldn't be decoded: shown as text
+	sixelStale   = map[uint32]bool{}      // an outdated version may be on screen: redraw when the new one is ready
 	sixelUses    uint64
 	// sixelSlots bounds how many images are prepared at once: it's heavy (≈100 ms for a chat image).
 	sixelSlots = make(chan struct{}, 2)
@@ -138,82 +186,93 @@ func TakeSixelScreenLost() bool {
 // it runs in the background, never in Draw; its cells stay blank until it's ready and a render draws it. False when
 // it needs the PNG and doesn't have it (the caller fetches the preview again) or the image can't be decoded.
 func sixelEnsure(img *kittyImage, pngData []byte, cols, rows int) bool {
-	size := sixelSize{cols, rows}
+	cellW, cellH := cellSize()
+	spec := sixelSpec{cols, rows, cellW, cellH, imageBackground()}
 	sixelLock.Lock()
-	if s := sixelImages[img.id]; s != nil && s.cols == cols && s.rows == rows {
+	if s := sixelImages[img.id]; s != nil && s.fits(spec) {
 		sixelUses++
 		s.used = sixelUses
 		sixelLock.Unlock()
+		setTransmitted(img, true)
 		return true
 	}
 	if sixelFailed[img.id] {
 		sixelLock.Unlock()
 		return false
 	}
-	if pending, ok := sixelPending[img.id]; ok && pending == size {
+	if pending, ok := sixelPending[img.id]; ok && pending == spec {
 		sixelLock.Unlock()
+		setTransmitted(img, true)
 		return true
 	}
 	if len(pngData) == 0 {
 		sixelLock.Unlock()
-		kittyLock.Lock()
-		img.transmitted = false // a new size needs the picture again
-		kittyLock.Unlock()
+		setTransmitted(img, false) // preparing it anew needs the picture again
 		return false
 	}
-	delete(sixelImages, img.id) // the old size mustn't be drawn into the new box
-	sixelPending[img.id] = size
+	if sixelImages[img.id] != nil {
+		delete(sixelImages, img.id) // the old version mustn't be drawn into the new box
+		sixelStale[img.id] = true
+	}
+	sixelPending[img.id] = spec
 	sixelLock.Unlock()
-	kittyLock.Lock()
-	img.transmitted = true // we hold the picture now: Draw mustn't fetch it again meanwhile
-	kittyLock.Unlock()
-	sixelJobs.Go(func() { prepareSixel(img, pngData, size) })
+	setTransmitted(img, true) // we hold the picture now: Draw mustn't fetch it again meanwhile
+	sixelJobs.Go(func() { prepareSixel(img, pngData, spec) })
 	return true
 }
 
-// sixelScale turns a PNG into the paletted picture for a w×h pixel box. Swapped in tests.
-var sixelScale = func(pngData []byte, w, h int) (*image.Paletted, error) {
+func setTransmitted(img *kittyImage, held bool) {
+	kittyLock.Lock()
+	img.transmitted = held
+	kittyLock.Unlock()
+}
+
+// sixelScale turns a PNG into the paletted picture for a w×h pixel box; see sixelPalettize. Swapped in tests.
+var sixelScale = func(pngData []byte, w, h int, background color.RGBA) (pix *image.Paletted, blended bool, err error) {
 	src, err := png.Decode(bytes.NewReader(pngData))
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return sixelPalettize(imaging.Resize(src, w, h, imaging.Lanczos)), nil
+	pix, blended = sixelPalettize(imaging.Resize(src, w, h, imaging.Lanczos), background)
+	return pix, blended, nil
 }
 
 // prepareSixel scales and palettizes an image in the background, then asks for a render to draw it.
-func prepareSixel(img *kittyImage, pngData []byte, size sixelSize) {
+func prepareSixel(img *kittyImage, pngData []byte, spec sixelSpec) {
 	sixelSlots <- struct{}{}
 	defer func() { <-sixelSlots }()
-	cellW, cellH := sixelCellSize()
-	pix, err := func() (pix *image.Paletted, err error) {
+	pix, blended, err := func() (pix *image.Paletted, blended bool, err error) {
 		defer func() {
 			if p := recover(); p != nil {
 				err = fmt.Errorf("panic: %v", p)
 			}
 		}()
-		return sixelScale(pngData, size.cols*cellW, size.rows*cellH)
+		return sixelScale(pngData, spec.cols*spec.cellW, spec.rows*spec.cellH, spec.background)
 	}()
 	var dropped []*kittyImage
 	sixelLock.Lock()
-	if sixelPending[img.id] != size {
+	if sixelPending[img.id] != spec {
 		sixelLock.Unlock()
-		return // another size was asked for meanwhile; its own job finishes it
+		return // another version was asked for meanwhile; its own job finishes it
 	}
 	delete(sixelPending, img.id)
 	if err != nil {
 		sixelFailed[img.id] = true
 	} else {
 		sixelUses++
-		sixelImages[img.id] = &sixelImage{img: img, cols: size.cols, rows: size.rows, cellW: cellW, cellH: cellH,
-			pix: pix, used: sixelUses}
+		sixelImages[img.id] = &sixelImage{img: img, spec: spec, blended: blended, pix: pix, used: sixelUses}
 		dropped = evictSixels()
+		if sixelStale[img.id] {
+			sixelScreenLost.Store(true) // same place on screen, so the frame buffer wouldn't draw it again by itself
+		}
 	}
+	delete(sixelStale, img.id)
 	sixelLock.Unlock()
 	kittyLock.Lock()
 	if err != nil {
 		img.transmitted = false
 	} else {
-		img.placedCols, img.placedRows = size.cols, size.rows
+		img.placedCols, img.placedRows = spec.cols, spec.rows
 	}
 	for _, d := range dropped {
 		d.transmitted, d.placedCols, d.placedRows = false, 0, 0 // fetched again if it's shown
@@ -288,15 +347,8 @@ func WriteSixel(x, y int, id uint32, col0, row0, cols, rows int) bool {
 	if s != nil {
 		sixelUses++
 		s.used = sixelUses
-		crop := image.Rect(col0*s.cellW, row0*s.cellH, (col0+cols)*s.cellW, (row0+rows)*s.cellH).Intersect(s.pix.Bounds())
-		if crop == s.pix.Bounds() {
-			if s.full == nil {
-				s.full = encodeSixel(s.pix, crop)
-			}
-			data = s.full
-		} else if !crop.Empty() {
-			data = encodeSixel(s.pix, crop)
-		}
+		w, h := s.spec.cellW, s.spec.cellH
+		data = s.data(image.Rect(col0*w, row0*h, (col0+cols)*w, (row0+rows)*h).Intersect(s.pix.Bounds()))
 	}
 	sixelLock.Unlock()
 	if data == nil {
@@ -341,10 +393,10 @@ func FullscreenSixel(data []byte, termCols, termRows int) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	cellW, cellH := sixelCellSize()
+	cellW, cellH := cellSize()
 	rows := max(termRows-1, 1)
 	fitted := imaging.Fit(src, termCols*cellW, rows*cellH, imaging.Lanczos)
-	pix := sixelPalettize(fitted)
+	pix, _ := sixelPalettize(fitted, color.RGBA{A: 0xff}) // on the viewer's dark screen
 	b := pix.Bounds()
 	cols, imgRows := (b.Dx()+cellW-1)/cellW, (b.Dy()+cellH-1)/cellH
 	var buf bytes.Buffer
@@ -355,26 +407,29 @@ func FullscreenSixel(data []byte, termCols, termRows int) ([]byte, error) {
 }
 
 // sixelPalettize reduces an image to at most 255 colours (median cut, Floyd–Steinberg dithering); mostly
-// see-through pixels (sticker backgrounds) become transparentIndex.
-func sixelPalettize(src image.Image) *image.Paletted {
+// see-through pixels (sticker backgrounds) become transparentIndex, the other half-transparent ones (soft edges) are
+// mixed with background; blended reports whether there were any.
+func sixelPalettize(src image.Image, background color.RGBA) (out *image.Paletted, blended bool) {
 	b := src.Bounds()
 	rgba := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
 	draw.Draw(rgba, rgba.Bounds(), src, b.Min, draw.Src)
 	opaque := image.NewRGBA(rgba.Bounds())
-	draw.Draw(opaque, opaque.Bounds(), &image.Uniform{C: color.Black}, image.Point{}, draw.Src)
+	draw.Draw(opaque, opaque.Bounds(), &image.Uniform{C: background}, image.Point{}, draw.Src)
 	draw.Draw(opaque, opaque.Bounds(), rgba, image.Point{}, draw.Over)
 	pal := medianCut(opaque, transparentIndex)
 	for len(pal) < transparentIndex {
 		pal = append(pal, pal[0]) // pad, so the see-through colour is always at transparentIndex
 	}
-	out := image.NewPaletted(opaque.Bounds(), append(pal, color.RGBA{}))
+	out = image.NewPaletted(opaque.Bounds(), append(pal, color.RGBA{}))
 	draw.FloydSteinberg.Draw(out, out.Bounds(), opaque, image.Point{})
 	for i := 3; i < len(rgba.Pix); i += 4 {
-		if rgba.Pix[i] < 128 {
+		if a := rgba.Pix[i]; a < 128 {
 			out.Pix[i/4] = transparentIndex
+		} else if a < 255 {
+			blended = true
 		}
 	}
-	return out
+	return out, blended
 }
 
 // medianCut picks up to n colours for img: split the box of sampled colours with the widest channel at its median
@@ -395,36 +450,44 @@ func medianCut(img *image.RGBA, n int) color.Palette {
 	if len(pts) == 0 {
 		return color.Palette{color.Black}
 	}
-	boxes := [][][3]uint8{pts}
+	boxes := []colorBox{newColorBox(pts)}
 	for len(boxes) < n {
-		best, bestCh, bestRange := -1, 0, 0
+		best, widest := -1, 0
 		for i, box := range boxes {
-			if len(box) < 2 {
-				continue
-			}
-			if ch, r := widestChannel(box); r > bestRange {
-				best, bestCh, bestRange = i, ch, r
+			if box.width > widest {
+				best, widest = i, box.width
 			}
 		}
 		if best < 0 {
 			break
 		}
-		box := boxes[best]
-		sort.Slice(box, func(i, j int) bool { return box[i][bestCh] < box[j][bestCh] })
-		mid := len(box) / 2
-		boxes[best] = box[:mid]
-		boxes = append(boxes, box[mid:])
+		pts, ch := boxes[best].pts, boxes[best].ch
+		sort.Slice(pts, func(i, j int) bool { return pts[i][ch] < pts[j][ch] })
+		mid := len(pts) / 2
+		boxes[best] = newColorBox(pts[:mid])
+		boxes = append(boxes, newColorBox(pts[mid:]))
 	}
 	pal := make(color.Palette, 0, len(boxes))
 	for _, box := range boxes {
 		var sum [3]int
-		for _, p := range box {
+		for _, p := range box.pts {
 			sum[0], sum[1], sum[2] = sum[0]+int(p[0]), sum[1]+int(p[1]), sum[2]+int(p[2])
 		}
-		n := len(box)
+		n := len(box.pts)
 		pal = append(pal, color.RGBA{uint8(sum[0] / n), uint8(sum[1] / n), uint8(sum[2] / n), 0xff})
 	}
 	return pal
+}
+
+// colorBox is sampled colours with their widest channel, measured once: only a split changes a box.
+type colorBox struct {
+	pts       [][3]uint8
+	ch, width int
+}
+
+func newColorBox(pts [][3]uint8) colorBox {
+	ch, width := widestChannel(pts)
+	return colorBox{pts, ch, width}
 }
 
 func widestChannel(box [][3]uint8) (ch, width int) {
