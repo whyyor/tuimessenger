@@ -252,8 +252,8 @@ func (view *RoomView) PlayMedia(msg *messages.FileMessage) {
 	}
 	cmd := mediaPlayerCommand(path)
 	if cmd == nil {
-		view.AddServiceMessage("No audio player found (tried mpv, ffplay, afplay)")
-		view.parent.parent.Render()
+		hintMissingTool("mpv")
+		view.openInDefaultPlayer(path)
 		return
 	}
 	playbackLock.Lock()
@@ -377,12 +377,11 @@ func (view *RoomView) playVideo(target string, isFile bool, mpvArgs ...string) {
 	if err != nil {
 		// No mpv; hand the file to the system instead.
 		hintMissingTool("mpv")
-		if isFile && !safeToOpen(target) {
-			view.AddServiceMessage("%s", notOpenedReason(target))
-			view.parent.parent.Render()
-			return
+		if isFile {
+			view.openInDefaultPlayer(target)
+		} else {
+			_ = open.Open(target)
 		}
-		_ = open.Open(target)
 		return
 	}
 	StopPlayback()
