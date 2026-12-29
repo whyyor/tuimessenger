@@ -13,6 +13,7 @@ func TestToastXMLKeepsTextPlain(t *testing.T) {
 		`]]><action activationType="protocol" arguments="file:///C:/x.exe" content="x"/><text><![CDATA[`,
 		`</text></binding></visual><actions><action content="x" arguments="y"/></actions><visual><binding><text>`,
 		`<&>"' \x00\x1b[31m`,
+		"çğış 👋🏽 日本",
 	}
 	for _, s := range evil {
 		doc := toastXML("from "+s, s, true, true)
@@ -32,6 +33,9 @@ func TestToastXMLKeepsTextPlain(t *testing.T) {
 		}
 		if want := strings.ToValidUTF8(strings.Map(xmlSafe, s), ""); parsed.Texts[1] != want {
 			t.Errorf("%q: text not kept as is: %q", s, parsed.Texts[1])
+		}
+		if i := strings.IndexFunc(doc, func(r rune) bool { return r > 0x7e }); i >= 0 {
+			t.Errorf("%q: not all ASCII, Windows would get it cut short: %q", s, doc[i:])
 		}
 		if parsed.Duration != "long" || parsed.Audio.Src != "ms-winsoundevent:Notification.IM" {
 			t.Errorf("critical/sound lost: %s", doc)

@@ -96,6 +96,8 @@ jobs:
         run: go vet -tags goolm,sqlite_fts5 ./...
       - name: test
         # Tests that fake Unix tools, symlinks or file modes skip themselves on Windows.
+        env:
+          TUIMESSENGER_REAL_TOAST: "1" # send real notifications and read them back from Windows
         run: go test -tags goolm,sqlite_fts5 ./...
       - uses: actions/download-artifact@v8
         with:

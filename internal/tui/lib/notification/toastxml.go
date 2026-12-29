@@ -2,10 +2,13 @@ package notification
 
 import (
 	"encoding/xml"
+	"fmt"
 	"strings"
 )
 
-// toastXML is the toast's XML, with title and text escaped so they stay plain text.
+// toastXML is the toast's XML, with title and text escaped so they stay plain text. All of it is
+// ASCII: go-ole measures strings in runes where Windows counts UTF-16 units, so each emoji would cut a character off
+// the end.
 func toastXML(title, text string, critical, sound bool) string {
 	var b strings.Builder
 	duration := "short"
@@ -18,7 +21,7 @@ func toastXML(title, text string, critical, sound bool) string {
 			continue
 		}
 		b.WriteString("<text>")
-		_ = xml.EscapeText(&b, []byte(line))
+		writePlain(&b, line)
 		b.WriteString("</text>")
 	}
 	b.WriteString("</binding></visual>")
@@ -29,4 +32,17 @@ func toastXML(title, text string, critical, sound bool) string {
 	}
 	b.WriteString("</toast>")
 	return b.String()
+}
+
+// writePlain writes text escaped for XML, with everything outside ASCII as character references.
+func writePlain(b *strings.Builder, text string) {
+	var escaped strings.Builder
+	_ = xml.EscapeText(&escaped, []byte(text))
+	for _, r := range escaped.String() {
+		if r < 0x80 {
+			b.WriteRune(r)
+		} else {
+			fmt.Fprintf(b, "&#x%X;", r)
+		}
+	}
 }
