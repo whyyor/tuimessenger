@@ -8,6 +8,9 @@ import (
 	"time"
 )
 
+// Supported reports whether this system has a background service.
+const Supported = true
+
 func filePath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {

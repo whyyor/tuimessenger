@@ -36,7 +36,7 @@ type kittyTty struct {
 // newKittyTty opens the terminal; nil if it can't, and tcell opens it itself. TUIMESSENGER_KITTY_KEYBOARD=0 leaves
 // the protocol off (reports some terminals send anyway are still translated).
 func newKittyTty() *kittyTty {
-	tty, err := tcell.NewDevTty()
+	tty, err := openDevTty()
 	if err != nil {
 		return nil
 	}

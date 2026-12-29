@@ -12,6 +12,7 @@ main:
     'Ctrl+p': command_palette
     'Alt+u': mark_unread
     'Ctrl+b': toggle_members
+    'Ctrl+o': switch_profile
     'Alt+Down': next_room
     'Alt+Up': prev_room
     'Alt+k':  search_rooms
@@ -58,6 +59,7 @@ visual:
     'o': open_external
     'd': download
     'i': info
+    'g': goto_reply
     'h': hide
     'v': range
     # Ctrl+; (which arrives as Ctrl+_) leaves visual mode at once.

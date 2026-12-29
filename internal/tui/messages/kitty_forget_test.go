@@ -3,6 +3,7 @@ package messages
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -10,6 +11,9 @@ import (
 // After mpv or yazi had the terminal, images are sent again: never placed without data, as if the terminal still
 // had them (that left blank boxes).
 func TestForgetKittyImagesSendsAgain(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("keeps the fake tty open, which Windows won't let TempDir delete")
+	}
 	out, err := os.Create(filepath.Join(t.TempDir(), "tty"))
 	if err != nil {
 		t.Fatal(err)

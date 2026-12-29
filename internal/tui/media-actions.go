@@ -252,8 +252,8 @@ func (view *RoomView) PlayMedia(msg *messages.FileMessage) {
 	}
 	cmd := mediaPlayerCommand(path)
 	if cmd == nil {
-		view.AddServiceMessage("No audio player found (tried mpv, ffplay, afplay)")
-		view.parent.parent.Render()
+		hintMissingTool("mpv")
+		view.openInDefaultPlayer(path)
 		return
 	}
 	playbackLock.Lock()
@@ -315,6 +315,11 @@ func (view *RoomView) PlayGIF(msg *messages.FileMessage) {
 // QuickTime plays the file. IINA isn't used: its bundled youtube-dl is too
 // old for Instagram.
 func (view *RoomView) playLink(url string) {
+	if !messages.IsWebURL(url) {
+		view.AddServiceMessage("Not opening %q: not a web address", url)
+		view.parent.parent.Render()
+		return
+	}
 	if _, err := exec.LookPath("mpv"); err == nil {
 		view.playVideo(url, false)
 		return
@@ -354,6 +359,11 @@ func (view *RoomView) playLink(url string) {
 		_ = open.Open(url)
 		return
 	}
+	if !safeToOpen(path) {
+		view.AddServiceMessage("%s", notOpenedReason(path))
+		view.parent.parent.Render()
+		return
+	}
 	view.AddServiceMessage("%s (install mpv to play it here)", systemPlayer())
 	view.parent.parent.Render()
 	_ = open.Open(path)
@@ -367,7 +377,11 @@ func (view *RoomView) playVideo(target string, isFile bool, mpvArgs ...string) {
 	if err != nil {
 		// No mpv; hand the file to the system instead.
 		hintMissingTool("mpv")
-		_ = open.Open(target)
+		if isFile {
+			view.openInDefaultPlayer(target)
+		} else {
+			_ = open.Open(target)
+		}
 		return
 	}
 	StopPlayback()
@@ -450,6 +464,7 @@ func escQuitScript() string {
 // opening it with the system handler.
 func (view *RoomView) SaveOrOpenMedia(msg *messages.FileMessage, openIt bool) {
 	defer debug.Recover()
+	openIt, notOpened := openOrSave(msg, openIt)
 	var dir string
 	if openIt {
 		var err error
@@ -468,6 +483,8 @@ func (view *RoomView) SaveOrOpenMedia(msg *messages.FileMessage, openIt bool) {
 		view.AddServiceMessage("Failed to fetch media: %v", err)
 	} else if openIt {
 		_ = open.Open(path)
+	} else if notOpened != "" {
+		view.AddServiceMessage("%s; saved to %s", notOpened, homeShort(path))
 	} else {
 		view.AddServiceMessage("Saved to %s", homeShort(path))
 	}

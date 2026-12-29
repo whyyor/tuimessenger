@@ -118,3 +118,10 @@ func TestWriteAndRead(t *testing.T) {
 		t.Errorf("after reopen LastPos = %d, want 3", s2.LastPos())
 	}
 }
+
+// The schema files load on every system (on Windows a folder path joined with \ isn't found in embed.FS).
+func TestUpgradeTableLoads(t *testing.T) {
+	if len(upgradeTable) == 0 {
+		t.Fatal("no upgrades loaded")
+	}
+}

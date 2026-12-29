@@ -6,6 +6,9 @@ import (
 	"strings"
 )
 
+// Supported reports whether this system has a background service.
+const Supported = true
+
 func filePath() (string, error) {
 	dir := os.Getenv("XDG_CONFIG_HOME")
 	if dir == "" {

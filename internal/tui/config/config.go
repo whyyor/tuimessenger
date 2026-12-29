@@ -61,10 +61,12 @@ type UserPreferences struct {
 	DisableShowURLs      bool   `yaml:"disable_show_urls" doc:"Don't show a link's address after its text when they differ."`
 
 	InlineURLMode string `yaml:"inline_url_mode" enum:"auto,enable,disable" default:"auto" doc:"Clickable links (OSC 8): auto turns them on in terminals known to support them (Ghostty, kitty, iTerm2, foot, VTE)."`
-	// ImageProtocol: "" auto-detects kitty graphics, "kitty" forces it, "ansi" forces half-blocks.
-	ImageProtocol string `yaml:"image_protocol" enum:"auto,kitty,ansi" default:"auto" doc:"How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…), ansi uses coloured half-blocks everywhere."`
+	// ImageProtocol: "" auto-detects kitty graphics (or sixels in Windows Terminal), "kitty" and "sixel" force one,
+	// "ansi" forces half-blocks.
+	ImageProtocol string `yaml:"image_protocol" enum:"auto,kitty,sixel,ansi" default:"auto" doc:"How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…) and sixels in Windows Terminal, sixel uses sixels (foot, xterm, mlterm…), ansi uses coloured half-blocks everywhere."`
 	EnablePanels  bool   `yaml:"enable_panels" doc:"Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own."`
 	ShowLoggedOut bool   `yaml:"show_logged_out" doc:"Show the chats of networks you're logged out of, dimmed, in the chat list and Ctrl+k; they're hidden by default and stay saved either way."`
+	Profile       string `yaml:"profile" default:"all" doc:"The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles."`
 	ClassicLayout bool   `yaml:"classic_layout" doc:"Time and name columns instead of chat bubbles (yours right, theirs left)."`
 	// TimestampStyle for bubbles: "" (relative: now, 5m, 3h, 2d), "absolute", "off".
 	TimestampStyle string `yaml:"timestamp_style" enum:"relative,absolute,off" default:"relative" doc:"Times on chat bubbles: relative (now, 5m, 3h), absolute (22:16), or off (only on the selected message)."`
@@ -129,6 +131,8 @@ type Config struct {
 
 	Dir string `yaml:"-"`
 
+	Profiles []Profile `yaml:"-"`
+
 	Preferences UserPreferences   `yaml:"preferences"`
 	Keybindings ParsedKeybindings `yaml:"-"`
 
@@ -155,7 +159,7 @@ func GetLogDirectory() string {
 	} else if runtime.GOOS == "darwin" {
 		return filepath.Join(exerrors.Must(os.UserHomeDir()), "Library", "Logs", "tuimessenger")
 	} else if runtime.GOOS == "windows" {
-		return filepath.Join(exerrors.Must(os.UserCacheDir()), "logs")
+		return filepath.Join(exerrors.Must(os.UserCacheDir()), "tuimessenger", "logs")
 	} else {
 		return filepath.Join(exerrors.Must(os.UserHomeDir()), ".local", "state", "tuimessenger")
 	}
@@ -267,7 +271,7 @@ func (config *Config) SaveKeybindings() {
 }
 
 func (config *Config) load(name, dir, file string, target interface{}) error {
-	err := os.MkdirAll(dir, 0700)
+	err := os.MkdirAll(dir, 0o700)
 	if err != nil {
 		debug.Print("Failed to create", dir)
 		return err
@@ -300,7 +304,7 @@ func (config *Config) save(name, dir, file string, source interface{}) {
 		return
 	}
 
-	err := os.MkdirAll(dir, 0700)
+	err := os.MkdirAll(dir, 0o700)
 	if err != nil {
 		debug.Print("Failed to create", dir)
 		panic(err)
@@ -317,7 +321,7 @@ func (config *Config) save(name, dir, file string, source interface{}) {
 	}
 
 	path := filepath.Join(dir, file)
-	err = os.WriteFile(path, data, 0600)
+	err = os.WriteFile(path, data, 0o600)
 	if err != nil {
 		debug.Print("Failed to write", name, "to", path)
 		panic(err)

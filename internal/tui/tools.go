@@ -41,6 +41,12 @@ func installCommand(tool, goos string, have func(string) bool) string {
 	switch {
 	case goos == "darwin":
 		return "brew install " + tool
+	case goos == "windows" && have("scoop"):
+		return "scoop install " + tool
+	case goos == "windows" && have("winget"):
+		return "winget install " + tool
+	case goos == "windows":
+		return "install " + tool + " with winget or scoop, and make sure it's on your PATH"
 	case have("apt-get"):
 		return "sudo apt install " + tool
 	case have("dnf"):

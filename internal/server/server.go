@@ -13,7 +13,6 @@ import (
 	"runtime"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/rs/zerolog"
@@ -22,6 +21,7 @@ import (
 	"github.com/whyyor/tuimessenger/internal/app"
 	"github.com/whyyor/tuimessenger/internal/bridges"
 	"github.com/whyyor/tuimessenger/internal/config"
+	"github.com/whyyor/tuimessenger/internal/filelock"
 )
 
 // ServerName is the name of our pretend Matrix server; Owner is "you", the only user.
@@ -68,10 +68,17 @@ func CheckListen(addr string, allowRemote bool) error {
 // DefaultListen is where the client API listens unless told otherwise.
 const DefaultListen = "127.0.0.1:8008"
 
-// DefaultDataDir is ~/Library/Application Support/tuimessenger on macOS and ~/.local/share/tuimessenger elsewhere.
+// DefaultDataDir is ~/Library/Application Support/tuimessenger on macOS, %LOCALAPPDATA%\tuimessenger on Windows and
+// ~/.local/share/tuimessenger elsewhere.
 func DefaultDataDir() string {
 	if runtime.GOOS == "darwin" {
 		if dir, err := os.UserConfigDir(); err == nil {
+			return filepath.Join(dir, "tuimessenger")
+		}
+	}
+	if runtime.GOOS == "windows" {
+		// Local, not roaming: chats, media and sessions are big and belong to this machine.
+		if dir, err := os.UserCacheDir(); err == nil {
 			return filepath.Join(dir, "tuimessenger")
 		}
 	}
@@ -140,7 +147,7 @@ func lockDir(dir string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+	if err = filelock.TryLock(f); err != nil {
 		_ = f.Close()
 		return nil, fmt.Errorf("%w (%s)", ErrLocked, dir)
 	}
