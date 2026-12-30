@@ -75,8 +75,7 @@ func TestStartupChats(t *testing.T) {
 	c.waitFor("Networks")
 	c.press("\x1b") // close the Networks panel
 	time.Sleep(time.Second)
-	c.press("1")
-	time.Sleep(2 * time.Second)
+	c.openChat("Maya")
 	c.press("hello-from-windows\r")
 	c.waitFor("hello-from-windows")
 	time.Sleep(2 * time.Second)
@@ -85,7 +84,7 @@ func TestStartupChats(t *testing.T) {
 	// Seeing it above can mean it was only typed; after a restart it comes from the saved chat.
 	c = c.again()
 	c.waitFor("Maya")
-	c.press("1")
+	c.openChat("Maya")
 	c.waitFor("hello-from-windows")
 	c.quit()
 	stop()
@@ -218,6 +217,17 @@ func (c *console) press(keys string) {
 	if _, err := c.in.WriteString(keys); err != nil {
 		c.t.Fatal(err)
 	}
+}
+
+// openChat finds a chat with Ctrl+K, which doesn't depend on what's unread.
+func (c *console) openChat(name string) {
+	c.t.Helper()
+	c.press("\x0b")
+	time.Sleep(time.Second)
+	c.press(name)
+	time.Sleep(time.Second)
+	c.press("\r")
+	time.Sleep(2 * time.Second)
 }
 
 // quit presses Ctrl+C (which first closes an open panel) until the app is gone, and checks that it left cleanly.
