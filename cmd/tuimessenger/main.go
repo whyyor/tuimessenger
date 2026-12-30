@@ -11,7 +11,6 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
-	"time"
 
 	"github.com/rs/zerolog"
 	zlog "github.com/rs/zerolog/log"
@@ -193,7 +192,7 @@ func newLogger(debug bool) zerolog.Logger {
 	}
 	// No colour codes when the output goes to a file (the service's log), only in a terminal.
 	noColor := !term.IsTerminal(int(os.Stderr.Fd()))
-	logger := zerolog.New(zerolog.ConsoleWriter{Out: os.Stderr, TimeFormat: time.TimeOnly, NoColor: noColor}).
+	logger := zerolog.New(server.LogWriter(os.Stderr, noColor)).
 		Level(level).With().Timestamp().Logger()
 	zlog.Logger = logger // some libraries log through zerolog's global logger
 	return logger

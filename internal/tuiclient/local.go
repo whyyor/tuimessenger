@@ -107,7 +107,7 @@ func (l *localBackend) start(ctx context.Context) error {
 		return err
 	}
 	stdlog.SetOutput(logFile)
-	log := zerolog.New(zerolog.ConsoleWriter{Out: logFile, TimeFormat: time.TimeOnly, NoColor: true}).
+	log := zerolog.New(server.LogWriter(logFile, true)).
 		With().Timestamp().Str("run", "inside tui").Logger()
 	srv, err := server.Open(ctx, server.Options{Log: log, DataDir: l.opts.DataDir})
 	if err != nil {
