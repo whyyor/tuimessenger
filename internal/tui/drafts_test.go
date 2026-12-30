@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -51,7 +52,7 @@ func TestDraftStore(t *testing.T) {
 	if d, _ := drafts.get("!a:x"); d.Text != "hello" {
 		t.Errorf("survives a restart: %+v", d)
 	}
-	if info, err := os.Stat(filepath.Join(dir, "drafts.json")); err != nil || info.Mode().Perm() != 0o600 {
+	if info, err := os.Stat(filepath.Join(dir, "drafts.json")); err != nil || (runtime.GOOS != "windows" && info.Mode().Perm() != 0o600) {
 		t.Errorf("drafts.json is yours only: %v %v", err, info)
 	}
 }

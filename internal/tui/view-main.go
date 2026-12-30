@@ -338,27 +338,43 @@ func (view *MainView) ShowBare(roomView *RoomView) {
 // bareHistoryTarget is how many events Ctrl+L tries to have loaded.
 const bareHistoryTarget = 500
 
-// loadHistoryFor paginates until target events are loaded, the room's
-// history (or its /clear point) is reached, or a page fails.
-func (view *MainView) loadHistoryFor(room *store.RoomStore, target int) {
+// loadHistoryUntil paginates until done is true for the timeline, the room's history (or its /clear point) is
+// reached, or a page fails. It reports whether done said yes.
+func (view *MainView) loadHistoryUntil(roomID id.RoomID, done func([]*database.Event) bool) bool {
+	room := view.matrix.GetRoom(roomID)
+	if room == nil {
+		return false
+	}
 	for range 20 {
 		tl := room.TimelineCache.Current()
-		if tl != nil && (len(*tl) >= target || historyExhausted(*tl, clearedAt(room))) {
-			return
+		if tl != nil {
+			if done(*tl) {
+				return true
+			}
+			if historyExhausted(*tl, clearedAt(room)) {
+				return false
+			}
 		}
 		if !room.HasMoreHistory() {
-			return
+			return false
 		}
 		if room.Paginating.Load() {
 			// Another load (scroll, fill-screen) is running; let it finish.
 			time.Sleep(100 * time.Millisecond)
 			continue
 		}
-		if err := view.matrix.LoadMoreHistory(context.TODO(), room.ID); err != nil {
-			debug.Print("Failed to load history for bare view:", err)
-			return
+		err := view.matrix.LoadMoreHistory(context.TODO(), roomID)
+		if err != nil {
+			debug.Print("Failed to fetch history for", roomID, err)
+			return false
 		}
 	}
+	return false
+}
+
+// loadHistoryFor paginates until target events are loaded (Ctrl+L's pager).
+func (view *MainView) loadHistoryFor(room *store.RoomStore, target int) {
+	view.loadHistoryUntil(room.ID, func(tl []*database.Event) bool { return len(tl) >= target })
 }
 
 func (view *MainView) showBare(roomView *RoomView) {
@@ -436,6 +452,8 @@ func (view *MainView) OnKeyEvent(event mauview.KeyEvent) bool {
 		view.SwitchRoom(view.roomList.Previous())
 	case "search_rooms":
 		view.ShowModal(NewFuzzySearchModal(view, 60, 18))
+	case "switch_profile":
+		view.ShowModal(NewProfileSwitcher(view))
 	case "scroll_up":
 		msgView := view.currentRoom.MessageView()
 		msgView.AddScrollOffset(msgView.TotalHeight())
@@ -669,6 +687,10 @@ func (view *MainView) QueueNotification(room *store.RoomStore, notif jsoncmd.Syn
 
 func (view *MainView) NotifyMessage(room *store.RoomStore, notif jsoncmd.SyncNotification) {
 	if view.config.Preferences.DisableNotifications || !notificationsAllowed(room.BridgeID()) {
+		return
+	}
+	if view.mutedByProfile(room.BridgeID()) {
+		debug.Print("Not notifying outside the profile", view.config.Preferences.Profile)
 		return
 	}
 	body := notif.Event.GetMautrixContent().AsMessage().Body

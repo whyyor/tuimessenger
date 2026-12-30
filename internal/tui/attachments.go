@@ -154,7 +154,7 @@ func (view *RoomView) SendAttachments(caption string) {
 	}()
 }
 
-// AttachClipboard attaches files copied in Finder (or a Linux file manager), else a copied image.
+// AttachClipboard attaches files copied in Finder (or Explorer, or a Linux file manager), else a copied image.
 func (view *RoomView) AttachClipboard() {
 	defer debug.Recover()
 	if files := clipboardFiles(); len(files) > 0 {
@@ -187,7 +187,7 @@ func (view *RoomView) AttachClipboard() {
 	view.attachTemp(tmp)
 }
 
-// attachClipboardImage attaches an image copied on Linux, read with wl-paste (Wayland) or xclip (X11).
+// attachClipboardImage attaches an image copied on Linux, read with wl-paste (Wayland) or xclip (X11), or on Windows.
 func (view *RoomView) attachClipboardImage() {
 	data, err := readClipboard("image/png")
 	if errors.Is(err, errNoClipboardTool) {
@@ -224,7 +224,7 @@ func (view *RoomView) AttachPicked() {
 	var err error
 	wantYazi := view.config != nil && view.config.Preferences.FilePicker == "yazi"
 	yazi, yaziErr := exec.LookPath("yazi")
-	noDialog := runtime.GOOS != "darwin" && !havePath("zenity")
+	noDialog := runtime.GOOS != "darwin" && runtime.GOOS != "windows" && !havePath("zenity")
 	switch {
 	case (wantYazi || noDialog) && yaziErr == nil:
 		paths, err = view.pickWithYazi(yazi)

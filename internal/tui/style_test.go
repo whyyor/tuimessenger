@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -294,6 +295,9 @@ func TestThemeBackground(t *testing.T) {
 // A Ctrl+p change of a key tuimessenger.yaml sets is written into that file (comments kept), so the file doesn't undo
 // it at the next start; keys the file doesn't set leave it alone. A link into dotfiles stays a link.
 func TestCtrlPWritesPinnedKeys(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need Developer Mode on Windows")
+	}
 	ts, _, _ := fakeToasts(t)
 	path := keepStyle(t)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -362,5 +366,34 @@ func TestTickColors(t *testing.T) {
 	}
 	if hex(ColorTick) != "#5a5a64" || hex(ColorReadTick) != "#00aaff" {
 		t.Errorf("your tick colours: %s %s", hex(ColorTick), hex(ColorReadTick))
+	}
+}
+
+// Profiles from tuimessenger.yaml reach the config; an active profile that isn't defined anymore falls back to all.
+func TestStyleProfiles(t *testing.T) {
+	path := keepStyle(t) // a temporary tuimessenger.yaml; the global style state is restored afterwards
+
+	cfg, problems := applyYAML(t, path, "profiles:\n  work: {networks: [slack]}\npreferences:\n  profile: work\n")
+	if len(problems) > 0 || cfg.FindProfile("work") == nil || cfg.Preferences.Profile != "work" {
+		t.Fatalf("profiles %+v, active %q, problems %v", cfg.Profiles, cfg.Preferences.Profile, problems)
+	}
+
+	// Removing profiles: and reloading the same config forgets them (applyStyleFile runs again on reloads).
+	if err := os.WriteFile(path, []byte("preferences:\n  profile: all\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if problems = applyStyleFile(cfg); len(problems) > 0 || len(cfg.Profiles) != 0 {
+		t.Errorf("after removing profiles: %+v, problems %v", cfg.Profiles, problems)
+	}
+
+	cfg, problems = applyYAML(t, path, "preferences:\n  profile: gone\n")
+	if len(problems) != 1 || !strings.Contains(problems[0], `"gone"`) || cfg.Preferences.Profile != "" {
+		t.Errorf("a missing profile: active %q, problems %v", cfg.Preferences.Profile, problems)
+	}
+
+	// Network profiles are made from logged-in networks later, so they aren't checked here.
+	cfg, problems = applyYAML(t, path, "preferences:\n  profile: \"network:whatsapp\"\n")
+	if len(problems) > 0 || cfg.Preferences.Profile != "network:whatsapp" {
+		t.Errorf("a network profile: active %q, problems %v", cfg.Preferences.Profile, problems)
 	}
 }

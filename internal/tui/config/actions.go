@@ -12,6 +12,7 @@ type Action struct {
 var Actions = map[string][]Action{
 	"main": {
 		{"search_rooms", "Jump to a chat"},
+		{"switch_profile", "Switch profile: which chats are listed"},
 		{"command_palette", "Command palette: every command, chat and key"},
 		{"help", "Show every key and command"},
 		{"next_room", "Next chat"},
@@ -63,6 +64,7 @@ var Actions = map[string][]Action{
 		{"hide", "Hide it in tuimessenger (/unclear brings it back)"},
 		{"range", "Start or end a range, like vim's visual mode"},
 		{"clear", "Drop the range, or leave visual mode"},
+		{"goto_reply", "Jump to the message it replies to"},
 		{"exit", "Leave visual mode"},
 	},
 	"modal": {

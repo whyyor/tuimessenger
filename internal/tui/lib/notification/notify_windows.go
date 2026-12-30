@@ -17,7 +17,7 @@
 package notification
 
 import (
-	"gopkg.in/toast.v1"
+	"git.sr.ht/~jackmordaunt/go-toast/v2/wintoast"
 )
 
 // SendFrom ignores the source network; only macOS attributes notifications.
@@ -25,22 +25,15 @@ func SendFrom(_, title, text string, critical, sound bool) error {
 	return Send(title, text, critical, sound)
 }
 
+// Send shows a toast through the Windows Runtime directly. Never through a PowerShell script: title and text come
+// from other people, and a script would run any $(...) in them.
 func Send(title, text string, critical, sound bool) error {
-	notification := toast.Notification{
-		AppID:    "tuimessenger",
-		Title:    title,
-		Message:  text,
-		Audio:    toast.Silent,
-		Duration: toast.Short,
-		// 		Icon: ...,
-	}
-	if sound {
-		notification.Audio = toast.IM
-	}
-	if critical {
-		notification.Duration = toast.Long
-	}
-	return notification.Push()
+	return pushToast(appID, toastXML(title, text, critical, sound))
+}
+
+// pushToast is swapped in tests. No PowerShell fallback, see Send.
+var pushToast = func(appID, doc string) error {
+	return wintoast.Push(appID, doc)
 }
 
 // SendTagged ignores the tag: only macOS can remove notifications later.

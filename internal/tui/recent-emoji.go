@@ -124,5 +124,5 @@ func textBeforeWidth(s string, w int) string {
 func (view *RoomView) insertAtCursor(s string) {
 	text := view.input.GetText()
 	left := textBeforeWidth(text, view.input.GetCursorOffset())
-	view.input.SetTextAndMoveCursor(left + s + text[len(left):])
+	view.setComposer(left+s+text[len(left):], len(left)+len(s))
 }

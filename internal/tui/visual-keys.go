@@ -56,6 +56,8 @@ func (view *RoomView) onVisualKey(action string) bool {
 		}
 	case "info":
 		view.OpenMessageInfo(selected)
+	case "goto_reply":
+		view.JumpToReply(selected)
 	case "retry":
 		if selected != nil {
 			go view.RetryMessage(selected)

@@ -8,6 +8,7 @@ timestamps, notifications…) and keys.
 | | Path |
 |---|---|
 | macOS and Linux | `~/.config/tuimessenger/tuimessenger.yaml` |
+| Windows | `%APPDATA%\tuimessenger\tuimessenger.yaml` |
 | with `XDG_CONFIG_HOME` | `$XDG_CONFIG_HOME/tuimessenger/tuimessenger.yaml` |
 | anywhere else | set `TUIMESSENGER_CONFIG=/path/to/tuimessenger.yaml` |
 
@@ -82,7 +83,7 @@ keeps one, Escape puts the old one back. **Ctrl+p → Theme mode** switches betw
 
 ### Your own theme
 
-Put it in `~/.config/tuimessenger/themes/<name>.json` (next to `tuimessenger.yaml`) and set `theme: <name>`. It uses
+Put it in `~/.config/tuimessenger/themes/<name>.json` (`%APPDATA%\tuimessenger\themes\` on Windows; next to `tuimessenger.yaml`) and set `theme: <name>`. It uses
 [opencode's theme format](https://opencode.ai/docs/themes/), so opencode themes work as they are:
 
 ```json
@@ -204,13 +205,26 @@ Generated from tuimessenger's code, so it's always complete.
 | `disable_notifications` | `false` | `true`, `false` | No desktop notifications. |
 | `disable_show_urls` | `false` | `true`, `false` | Don't show a link's address after its text when they differ. |
 | `inline_url_mode` | `auto` | `auto`, `enable`, `disable` | Clickable links (OSC 8): auto turns them on in terminals known to support them (Ghostty, kitty, iTerm2, foot, VTE). |
-| `image_protocol` | `auto` | `auto`, `kitty`, `ansi` | How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…), ansi uses coloured half-blocks everywhere. |
+| `image_protocol` | `auto` | `auto`, `kitty`, `sixel`, `ansi` | How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…) and sixels in Windows Terminal, sixel uses sixels (foot, xterm, mlterm…), ansi uses coloured half-blocks everywhere. |
 | `enable_panels` | `false` | `true`, `false` | Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own. |
 | `show_logged_out` | `false` | `true`, `false` | Show the chats of networks you're logged out of, dimmed, in the chat list and Ctrl+k; they're hidden by default and stay saved either way. |
+| `profile` | `all` | `all` or a name from [`profiles`](#profiles) | The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles. |
 | `classic_layout` | `false` | `true`, `false` | Time and name columns instead of chat bubbles (yours right, theirs left). |
 | `timestamp_style` | `relative` | `relative`, `absolute`, `off` | Times on chat bubbles: relative (now, 5m, 3h), absolute (22:16), or off (only on the selected message). |
 | `backspace1_removes_word` | `true` | `true`, `false` | Backspace deletes a whole word (in terminals that send it as ^H, e.g. Ctrl+Backspace in some). |
 | `backspace2_removes_word` | `false` | `true`, `false` | Backspace deletes a whole word (in terminals that send it as DEL, i.e. most). |
+
+### `profiles`
+
+Named sets of networks: while one is active (`preferences.profile`), only the chats of its networks are listed in the chat list and Ctrl+k. The chat you have open always stays. `all` is built in and shows every chat. Create, edit (Ctrl+e) and delete (Ctrl+d) them from the Ctrl+o switcher too; it writes this section for you, comments kept. `mute_others: true` (or "Mute others" in the editor) silences notifications from every other network while the profile is active; unread counts stay.
+
+```yaml
+profiles:
+  work: {networks: [slack], mute_others: true}
+  personal: {networks: [whatsapp, telegram, signal]}
+```
+
+Networks: `whatsapp`, `telegram`, `slack`, `instagram`, `facebook`, `signal` (`facebook` is Messenger).
 
 ### `colors`
 
@@ -268,6 +282,7 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 | Action | Default keys | What it does |
 |---|---|---|
 | `search_rooms` | `Alt+k`, `Ctrl+k` | Jump to a chat |
+| `switch_profile` | `Ctrl+o` | Switch profile: which chats are listed |
 | `command_palette` | `Ctrl+p` | Command palette: every command, chat and key |
 | `help` | `F1` | Show every key and command |
 | `next_room` | `Alt+Down`, `Ctrl+Down` | Next chat |
@@ -325,6 +340,7 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 | `hide` | `h` | Hide it in tuimessenger (/unclear brings it back) |
 | `range` | `v` | Start or end a range, like vim's visual mode |
 | `clear` | `Escape` | Drop the range, or leave visual mode |
+| `goto_reply` | `g` | Jump to the message it replies to |
 | `exit` | `Ctrl+_` | Leave visual mode |
 
 #### `modal`: Popups and lists

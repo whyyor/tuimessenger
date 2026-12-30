@@ -41,13 +41,13 @@ const netRequestTimeout = 2 * time.Minute
 type loginField struct {
 	id, label, hint string
 	input           *mauview.InputField
-	options         []string
+	options         []bridgev2.LoginInputOption
 	option          int
 }
 
 func (f *loginField) value() string {
 	if len(f.options) > 0 {
-		return f.options[f.option]
+		return f.options[f.option].Value
 	}
 	return f.input.GetText()
 }
@@ -362,11 +362,11 @@ func (p *NetworksPanel) prepareStepLocked() {
 	switch step.Type {
 	case bridgev2.LoginStepTypeUserInput:
 		for _, f := range step.UserInputParams.Fields {
-			field := loginField{id: f.ID, label: f.Name, hint: f.Description}
+			field := loginField{id: f.ID, label: f.Name.Text, hint: f.Description.Text}
 			if f.Type == bridgev2.LoginInputFieldTypeSelect && len(f.Options) > 0 {
 				field.options = f.Options
 				for i, o := range f.Options {
-					if o == f.DefaultValue {
+					if o.Value == f.DefaultValue {
 						field.option = i
 					}
 				}
@@ -403,6 +403,9 @@ var openURL = open.Open
 var findBrowser = login.FindBrowser
 
 func inputPlaceholder(f bridgev2.LoginInputDataField) string {
+	if f.Placeholder.Text != "" {
+		return f.Placeholder.Text
+	}
 	switch f.Type {
 	case bridgev2.LoginInputFieldTypePhoneNumber:
 		return "+1 555 010 0001"

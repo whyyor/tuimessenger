@@ -3,11 +3,15 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 // A Homebrew install is recorded by its opt link, which survives brew upgrade; anything else is left alone.
 func TestBrewOptPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Homebrew is macOS and Linux")
+	}
 	prefix := t.TempDir()
 	exe := filepath.Join(prefix, "Cellar", "tuimessenger", "0.1.0", "bin", "tuimessenger")
 	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {

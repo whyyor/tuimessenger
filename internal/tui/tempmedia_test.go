@@ -3,6 +3,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -31,6 +32,9 @@ func TestFreshTempMediaDirKeepsOnlyTheNextFile(t *testing.T) {
 }
 
 func TestClearMediaCache(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("sets TMPDIR, which Windows doesn't use for the temp folder")
+	}
 	tmp := t.TempDir()
 	t.Setenv("TMPDIR", tmp)
 	dir, _ := freshTempMediaDir()

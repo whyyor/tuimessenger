@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -102,6 +104,9 @@ func TestCollectCookies(t *testing.T) {
 
 // On Linux browsers are commands on PATH, named differently per distro (Arch's Chrome is google-chrome-stable).
 func TestFindBrowserOnPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fakes browsers with Unix commands on PATH")
+	}
 	oldPaths := browserPaths
 	t.Cleanup(func() { browserPaths = oldPaths })
 	browserPaths = nil // as on Linux: no /Applications
@@ -291,5 +296,50 @@ func TestStrayBlankTabIsClosed(t *testing.T) {
 	_, err := CollectCookies(ctx, browser, params, io.Discard)
 	if err == nil || strings.Contains(err.Error(), "about:blank") || !strings.Contains(err.Error(), srv.URL+"/") {
 		t.Errorf("error: %v (the stray blank tab should be closed and not listed)", err)
+	}
+}
+
+func TestWindowsBrowserPaths(t *testing.T) {
+	env := map[string]string{
+		"ProgramFiles":      `C:\Program Files`,
+		"ProgramFiles(x86)": `C:\Program Files (x86)`,
+		"LOCALAPPDATA":      `C:\Users\Adem\AppData\Local`,
+	}
+	paths := windowsBrowserPaths(func(k string) string { return env[k] })
+	for _, want := range []string{
+		`C:\Program Files\Google\Chrome\Application\chrome.exe`,
+		`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`,
+		`C:\Users\Adem\AppData\Local\BraveSoftware\Brave-Browser\Application\brave.exe`,
+	} {
+		if !slices.Contains(paths, want) {
+			t.Errorf("missing %s in %q", want, paths)
+		}
+	}
+	// Chrome comes before Edge: Edge is always there, Chrome is the one people chose.
+	if paths[0] != `C:\Program Files\Google\Chrome\Application\chrome.exe` {
+		t.Errorf("first is %s, want Chrome", paths[0])
+	}
+	if got := windowsBrowserPaths(func(string) string { return "" }); len(got) != 0 {
+		t.Errorf("no environment: %q", got)
+	}
+}
+
+// Meta's logins come with a helper script but only need cookies: attaching to the page to run it brings captchas.
+func TestNeedsPage(t *testing.T) {
+	cookies := []bridgev2.LoginCookieField{cookieField("c_user")}
+	special := []bridgev2.LoginCookieField{{ID: "auth_token", Required: true,
+		Sources: []bridgev2.LoginCookieFieldSource{{Type: bridgev2.LoginCookieTypeSpecial, Name: "auth_token"}}}}
+	for name, c := range map[string]struct {
+		params bridgev2.LoginCookiesParams
+		want   bool
+	}{
+		"cookies":                   {bridgev2.LoginCookiesParams{Fields: cookies}, false},
+		"cookies and helper script": {bridgev2.LoginCookiesParams{Fields: cookies, ExtractJS: "x", InitJS: "y"}, false},
+		"script is required":        {bridgev2.LoginCookiesParams{Fields: cookies, ExtractJS: "x", JSRequired: true}, true},
+		"value from the script":     {bridgev2.LoginCookiesParams{Fields: special, ExtractJS: "x"}, true},
+	} {
+		if got := needsPage(&c.params); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
 	}
 }

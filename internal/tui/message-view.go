@@ -102,6 +102,32 @@ func (view *MessageView) SetSelected(message *messages.UIMessage) {
 	}
 }
 
+// SelectEvent selects a loaded, visible message and scrolls to it on the next Draw; false means load more history.
+func (view *MessageView) SelectEvent(evtID id.EventID) (found bool) {
+	view.lock.Lock()
+	defer view.lock.Unlock()
+	room := view.parent.Room
+	tl := room.TimelineCache.Current()
+	if tl == nil {
+		return false
+	}
+	chatViewOpts := chatView(room)
+	clearState := room.ClearState()
+	cleared := clearState.At()
+	for _, evt := range *tl {
+		if evt.ID != evtID {
+			continue
+		}
+		if hiddenByClear(evt, cleared) || clearState.IsHidden(evt.ID) || hiddenAsDeleted(evt, chatViewOpts) {
+			return false
+		}
+		view.selected = evt.RowID
+		view.followSelection = true
+		return true
+	}
+	return false
+}
+
 // SelectAdjacent moves the selection to the next (newer) or previous (older)
 // message passing the filter, starting from the newest when nothing is
 // selected yet. Returns whether a selection was made.
