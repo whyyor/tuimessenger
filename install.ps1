@@ -87,4 +87,5 @@ if (($env:Path -split ';') -notcontains $dir) { $env:Path = "$env:Path;$dir" }
 & $exe version
 Write-Host ""
 Write-Host "Installed. Start it with: tuimessenger tui"
+Write-Host "Windows support is experimental. Problems? https://github.com/$repo/issues"
 Write-Host "Windows Terminal and a Nerd Font are recommended; the old console window works but looks plainer."

@@ -104,6 +104,11 @@ jobs:
           name: tuimessenger-windows-amd64
       - name: run
         run: ./tuimessenger.exe version
+      - name: start it and chat (the real .exe, in a Windows pseudo console)
+        run: |
+          go build -tags goolm,sqlite_fts5,devdemo -o demo.exe ./cmd/tuimessenger
+          export TUIMESSENGER_EXE="$(cygpath -w "$PWD/tuimessenger.exe")" TUIMESSENGER_DEMO_EXE="$(cygpath -w "$PWD/demo.exe")"
+          go test -tags goolm,sqlite_fts5 -count=1 -v -run TestStartup ./cmd/tuimessenger/
 
   privacy:
     # Secrets and personal data (phone numbers, chat-network IDs, home paths…) in every commit of the checked-out

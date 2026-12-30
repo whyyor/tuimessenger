@@ -54,7 +54,7 @@ nix run github:whyyor/tuimessenger -- tui          # try it
 nix profile install github:whyyor/tuimessenger    # install it
 ```
 
-**Windows** (PowerShell, no admin; installs to `%LOCALAPPDATA%\Programs\tuimessenger` and adds it to your `PATH`,
+**Windows, experimental** (PowerShell, no admin; installs to `%LOCALAPPDATA%\Programs\tuimessenger` and adds it to your `PATH`,
 run it again to update):
 
 ```powershell
@@ -145,6 +145,9 @@ Every key can be changed in [`tuimessenger.yaml`](docs/config.md#keys).
   Notifications → the network's entry (e.g. WhatsApp) → Allow notifications.
 
 ## Windows
+
+**Windows support is new and experimental:** it's tested automatically, but few people have used it yet. If something
+looks wrong or breaks, please [open an issue](https://github.com/whyyor/tuimessenger/issues).
 
 tuimessenger runs on Windows 10 and 11 (x64; ARM64 through Windows' x64 emulation). Use
 [Windows Terminal](https://aka.ms/terminal) (it comes with Windows 11) with a [Nerd Font](https://www.nerdfonts.com);

@@ -171,7 +171,7 @@ jobs:
           # v1.2.3-rc1 and the like are pre-releases.
           pre=""
           case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --title "$GITHUB_REF_NAME" $pre
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes --notes "Windows support is experimental." --title "$GITHUB_REF_NAME" $pre
       - name: Homebrew tap
         # Only from whyyor/tuimessenger: forks have no deploy key for the tap.
         if: ${{ github.repository == 'whyyor/tuimessenger' && github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
