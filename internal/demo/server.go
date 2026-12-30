@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/rs/zerolog"
+	"go.mau.fi/util/l10n"
 	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/bridgev2"
 	"maunium.net/go/mautrix/bridgev2/networkid"
@@ -199,7 +200,7 @@ func (f *fakeNetworks) Networks(context.Context) []csapi.Network {
 	var out []csapi.Network
 	for _, name := range networks {
 		n := csapi.Network{Name: name, Running: true, State: "CONNECTED", Settings: map[string]bool{},
-			Flows: []bridgev2.LoginFlow{{ID: "qr", Name: "QR code", Description: "Scan a QR code with your phone"}}}
+			Flows: []bridgev2.LoginFlow{{ID: "qr", Name: l10n.Unlocalized("QR code"), Description: l10n.Unlocalized("Scan a QR code with your phone")}}}
 		if name == "slack" {
 			n.Settings["include_channels"] = true
 		}
@@ -217,7 +218,7 @@ func (f *fakeNetworks) Networks(context.Context) []csapi.Network {
 func (f *fakeNetworks) StartLogin(_ context.Context, network, _ string) (*csapi.LoginStep, error) {
 	return &csapi.LoginStep{LoginID: "demo-" + network, Step: &bridgev2.LoginStep{
 		Type: bridgev2.LoginStepTypeDisplayAndWait, StepID: "demo.qr",
-		Instructions: "Open " + networkNames[network] + " on your phone → Linked devices → Link a device, and scan this code.",
+		Instructions: l10n.Unlocalized("Open " + networkNames[network] + " on your phone → Linked devices → Link a device, and scan this code."),
 		DisplayAndWaitParams: &bridgev2.LoginDisplayAndWaitParams{Type: bridgev2.LoginDisplayTypeQR,
 			Data: "https://github.com/whyyor/tuimessenger#demo-" + network},
 	}}, nil

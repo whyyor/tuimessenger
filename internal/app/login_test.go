@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"go.mau.fi/util/l10n"
 	"maunium.net/go/mautrix"
 	"maunium.net/go/mautrix/bridgev2"
 )
@@ -44,8 +45,8 @@ func (f *fakeLogin) then(step *bridgev2.LoginStep, err error) *fakeLogin {
 var (
 	phoneStep = &bridgev2.LoginStep{Type: bridgev2.LoginStepTypeUserInput, StepID: "phone",
 		UserInputParams: &bridgev2.LoginUserInputParams{Fields: []bridgev2.LoginInputDataField{
-			{Type: bridgev2.LoginInputFieldTypePhoneNumber, ID: "phone", Name: "Phone number"},
-			{Type: bridgev2.LoginInputFieldTypePassword, ID: "2fa", Name: "Password", Optional: true},
+			{Type: bridgev2.LoginInputFieldTypePhoneNumber, ID: "phone", Name: l10n.Unlocalized("Phone number")},
+			{Type: bridgev2.LoginInputFieldTypePassword, ID: "2fa", Name: l10n.Unlocalized("Password"), Optional: true},
 		}}}
 	qrStep = &bridgev2.LoginStep{Type: bridgev2.LoginStepTypeDisplayAndWait, StepID: "qr",
 		DisplayAndWaitParams: &bridgev2.LoginDisplayAndWaitParams{Type: bridgev2.LoginDisplayTypeQR, Data: "2@abc"}}

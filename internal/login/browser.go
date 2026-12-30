@@ -221,8 +221,9 @@ type pollState struct {
 }
 
 // needsPage says whether a value can only be read from inside the page (local storage, a script), not from cookies.
+// A script alone doesn't count: Meta's only dismisses cookie banners, and attaching to run it brings the captchas back.
 func needsPage(params *bridgev2.LoginCookiesParams) bool {
-	if params.ExtractJS != "" {
+	if params.JSRequired {
 		return true
 	}
 	for _, field := range params.Fields {

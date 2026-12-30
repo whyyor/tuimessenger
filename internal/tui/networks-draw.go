@@ -106,11 +106,11 @@ func (p *NetworksPanel) rowsLocked(width int) ([]netRow, *qr.Code) {
 		text("How do you want to log in?", dim)
 		blank()
 		for i, f := range p.network.Flows {
-			choice(i, f.Name, "", "", 0)
+			choice(i, f.Name.Text, "", "", 0)
 		}
 		if p.selected < len(p.network.Flows) {
 			blank()
-			text(p.network.Flows[p.selected].Description, dim)
+			text(p.network.Flows[p.selected].Description.Text, dim)
 		}
 	case netKeys:
 		text("Telegram needs your own app keys (Telegram's rule for unofficial apps):", tcell.StyleDefault)
@@ -124,8 +124,8 @@ func (p *NetworksPanel) rowsLocked(width int) ([]netRow, *qr.Code) {
 	case netStep:
 		if p.login != nil {
 			step := p.login.Step
-			if step.Instructions != "" {
-				text(step.Instructions, dim)
+			if step.Instructions.Text != "" {
+				text(step.Instructions.Text, dim)
 				blank()
 			}
 			if dw := step.DisplayAndWaitParams; step.Type == bridgev2.LoginStepTypeDisplayAndWait && dw != nil {
@@ -232,7 +232,7 @@ func (p *NetworksPanel) drawRowLocked(screen mauview.Screen, row netRow, code *q
 		widget.WriteLine(screen, mauview.AlignLeft, f.label, x+netTextX, y, labelW, base.Bold(selected))
 		inputX := x + netTextX + labelW + 1
 		if len(f.options) > 0 {
-			widget.WriteLine(screen, mauview.AlignLeft, "‹ "+f.options[f.option]+" ›", inputX, y, w-(inputX-x)-2, base)
+			widget.WriteLine(screen, mauview.AlignLeft, "‹ "+f.options[f.option].Label.Text+" ›", inputX, y, w-(inputX-x)-2, base)
 			return
 		}
 		bg := tcell.ColorDefault

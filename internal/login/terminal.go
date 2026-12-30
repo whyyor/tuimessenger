@@ -56,8 +56,8 @@ func (t *Terminal) ChooseFlow(flows []bridgev2.LoginFlow) (string, error) {
 func (t *Terminal) Run(ctx context.Context, proc bridgev2.LoginProcess) (*bridgev2.UserLogin, error) {
 	step, err := proc.Start(ctx)
 	for err == nil {
-		if step.Instructions != "" {
-			fmt.Fprintln(t.out, "\n"+step.Instructions)
+		if step.Instructions.Text != "" {
+			fmt.Fprintln(t.out, "\n"+step.Instructions.Text)
 		}
 		switch step.Type {
 		case bridgev2.LoginStepTypeComplete:
@@ -109,15 +109,15 @@ func (t *Terminal) userInput(ctx context.Context, proc bridgev2.LoginProcess, pa
 }
 
 func (t *Terminal) askField(field bridgev2.LoginInputDataField) (string, error) {
-	if field.Description != "" {
+	if field.Description.Text != "" {
 		fmt.Fprintln(t.out, field.Description)
 	}
 	if len(field.Options) > 0 {
-		fmt.Fprintf(t.out, "Options: %s\n", strings.Join(field.Options, ", "))
+		fmt.Fprintf(t.out, "Options: %s\n", optionList(field.Options))
 	}
 	secret := field.Type == bridgev2.LoginInputFieldTypePassword || field.Type == bridgev2.LoginInputFieldTypeToken
 	for {
-		value, err := t.ask(field.Name+": ", secret)
+		value, err := t.ask(field.Name.Text+": ", secret)
 		if err != nil {
 			return "", err
 		}
@@ -134,6 +134,18 @@ func (t *Terminal) askField(field bridgev2.LoginInputDataField) (string, error) 
 			fmt.Fprintf(t.out, "Invalid: %v\n", err)
 		}
 	}
+}
+
+// optionList names the values to type, each with its label when that says more.
+func optionList(options []bridgev2.LoginInputOption) string {
+	out := make([]string, len(options))
+	for i, o := range options {
+		out[i] = o.Value
+		if o.Label.Text != "" && o.Label.Text != o.Value {
+			out[i] += " (" + o.Label.Text + ")"
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 func (t *Terminal) cookies(ctx context.Context, proc bridgev2.LoginProcess, params *bridgev2.LoginCookiesParams) (*bridgev2.LoginStep, error) {
