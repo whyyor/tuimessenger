@@ -70,6 +70,7 @@ jobs:
       - name: check
         run: |
           ./tuimessenger version
+          scripts/check-go-version.sh tuimessenger
           test "$(go env GOOS)/$(go env GOARCH)" = "${{ matrix.os }}/${{ matrix.arch }}"
           if [ -n "$VERSION" ]; then ./tuimessenger version | grep -q "^tuimessenger $VERSION "; fi
           # Signal is in, and libsignal is linked into the binary (nothing for users to install).
@@ -109,6 +110,8 @@ jobs:
           CGO_ENABLED: "1"
           CC: x86_64-w64-mingw32-gcc
         run: go build -tags goolm,sqlite_fts5 -ldflags "-X main.version=$VERSION" -o tuimessenger.exe ./cmd/tuimessenger
+      - name: check
+        run: scripts/check-go-version.sh tuimessenger.exe
       - name: package
         run: |
           name="tuimessenger_${VERSION:-dev}_windows_amd64"
