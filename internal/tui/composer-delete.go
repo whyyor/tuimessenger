@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"regexp"
+
 	"github.com/gdamore/tcell/v2"
 	"github.com/mattn/go-runewidth"
 	"github.com/rivo/uniseg"
@@ -51,35 +53,53 @@ func deleteGrapheme(text string, cursorW int, back bool) (newText string, newCur
 	return text[:start] + text[end:], start, true
 }
 
-// composerDeleteKey handles Backspace and Delete that would remove one character, so whole emoji go at once. Word
-// deletion, selections and modified keys stay with mauview.
+// lastWord is what mauview's word deletion removes: a word and the spaces after it.
+var lastWord = regexp.MustCompile(`\S+\s*$`)
+
+// deleteWord removes the word before the cursor; a cursor inside an emoji counts as being after it.
+func deleteWord(text string, cursorW int) (newText string, newCursor int, ok bool) {
+	pos := len(textBeforeWidth(text, max(cursorW, 0)))
+	g := uniseg.NewGraphemes(text)
+	for g.Next() {
+		if from, to := g.Positions(); from < pos && pos < to {
+			pos = to
+			break
+		}
+	}
+	word := lastWord.FindStringIndex(text[:pos])
+	if word == nil {
+		return text, cursorW, false
+	}
+	return text[:word[0]] + text[pos:], word[0], true
+}
+
+// composerDeleteKey handles Backspace and Delete, so whole emoji go at once and the cursor stays between them.
+// Option (Alt) deletes a word, as on macOS. Selections stay with mauview.
 func (view *RoomView) composerDeleteKey(event mauview.KeyEvent) bool {
-	if event.Modifiers() != 0 {
-		return false
-	}
-	back := false
-	switch event.Key() {
-	case tcell.KeyBackspace:
-		back = !mauview.Backspace1RemovesWord
-		if !back {
-			return false
-		}
-	case tcell.KeyBackspace2:
-		back = !mauview.Backspace2RemovesWord
-		if !back {
-			return false
-		}
-	case tcell.KeyDelete:
-	default:
-		return false
-	}
 	if _, end := view.input.GetSelection(); end > 0 {
 		return false
 	}
-	text, cursor, ok := deleteGrapheme(view.input.GetText(), view.input.GetCursorOffset(), back)
-	if !ok {
-		return true
+	word := event.Modifiers()&tcell.ModAlt != 0
+	switch event.Key() {
+	case tcell.KeyBackspace:
+		word = word || mauview.Backspace1RemovesWord
+	case tcell.KeyBackspace2:
+		word = word || mauview.Backspace2RemovesWord
+	case tcell.KeyDelete:
+		word = false
+	default:
+		return false
 	}
-	view.setComposer(text, cursor)
+	var text string
+	var cursor int
+	var ok bool
+	if word {
+		text, cursor, ok = deleteWord(view.input.GetText(), view.input.GetCursorOffset())
+	} else {
+		text, cursor, ok = deleteGrapheme(view.input.GetText(), view.input.GetCursorOffset(), event.Key() != tcell.KeyDelete)
+	}
+	if ok {
+		view.setComposer(text, cursor)
+	}
 	return true
 }

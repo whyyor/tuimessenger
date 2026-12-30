@@ -603,6 +603,9 @@ func (view *RoomView) OnKeyEvent(event mauview.KeyEvent) bool {
 		event.Modifiers() == 0 && view.input.GetText() == "" && view.RemoveLastAttachment() {
 		return true
 	}
+	if view.composerDeleteKey(event) {
+		return true
+	}
 	// macOS-native editing: Option (Alt) operates on words. InputArea ignores
 	// modifiers on backspace and gates word-motion behind Ctrl, so re-dispatch
 	// as keys it already understands. Routing back through OnKeyEvent keeps
@@ -619,9 +622,6 @@ func (view *RoomView) OnKeyEvent(event mauview.KeyEvent) bool {
 			mod := tcell.ModCtrl | (event.Modifiers() & tcell.ModShift)
 			return view.input.OnKeyEvent(tcell.NewEventKey(event.Key(), 0, mod))
 		}
-	}
-	if view.composerDeleteKey(event) {
-		return true
 	}
 	return view.input.OnKeyEvent(event)
 }

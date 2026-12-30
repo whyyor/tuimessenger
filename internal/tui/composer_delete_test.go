@@ -67,22 +67,46 @@ func TestDeleteRemovesWholeEmojiAfterCursor(t *testing.T) {
 	}
 }
 
-// Word deletion, selections and modified keys stay with mauview.
-func TestComposerDeleteLeavesOtherKeysAlone(t *testing.T) {
-	old := mauview.Backspace2RemovesWord
-	mauview.Backspace2RemovesWord = true
-	t.Cleanup(func() { mauview.Backspace2RemovesWord = old })
+// Option+Backspace, or Backspace set to remove words, never leaves the cursor inside an earlier emoji.
+func TestWordDeleteKeepsEmojiWhole(t *testing.T) {
+	old1, old2 := mauview.Backspace1RemovesWord, mauview.Backspace2RemovesWord
+	t.Cleanup(func() { mauview.Backspace1RemovesWord, mauview.Backspace2RemovesWord = old1, old2 })
+	for _, tc := range []struct{ text, want string }{
+		{"hello there", "hello "},
+		{"👍🏽 hello ", "👍🏽 "},
+		{"hi 🙂‍↕️🇮🇳", "hi "},
+		{"🙂‍↕️", ""},
+		{"", ""},
+	} {
+		for _, how := range []struct {
+			setting bool
+			mod     tcell.ModMask
+		}{{false, tcell.ModAlt}, {true, tcell.ModNone}} {
+			mauview.Backspace1RemovesWord, mauview.Backspace2RemovesWord = false, how.setting
+			view := &RoomView{input: mauview.NewInputArea()}
+			view.setComposer(tc.text, len(tc.text))
+			if !view.composerDeleteKey(tcell.NewEventKey(tcell.KeyBackspace2, 0, how.mod)) {
+				t.Fatalf("%q: left to mauview, which can panic", tc.text)
+			}
+			if got := view.input.GetText(); got != tc.want {
+				t.Errorf("%q: %q, want %q", tc.text, got, tc.want)
+			}
+			view.input.TypeRune('x')
+			if got := view.input.GetText(); got != tc.want+"x" {
+				t.Errorf("%q: then typed x: %q", tc.text, got)
+			}
+		}
+	}
+}
+
+func TestComposerDeleteLeavesSelectionsAlone(t *testing.T) {
 	view := &RoomView{input: mauview.NewInputArea()}
 	view.input.SetTextAndMoveCursor("hello there")
-	if view.composerDeleteKey(tcell.NewEventKey(tcell.KeyBackspace2, 0, tcell.ModNone)) {
-		t.Error("word-deleting Backspace should go to mauview")
-	}
-	if view.composerDeleteKey(tcell.NewEventKey(tcell.KeyBackspace2, 0, tcell.ModAlt)) {
-		t.Error("Alt+Backspace should go to mauview")
-	}
 	view.input.SetSelection(0, 5)
-	if view.composerDeleteKey(tcell.NewEventKey(tcell.KeyDelete, 0, tcell.ModNone)) {
-		t.Error("Delete with a selection should go to mauview")
+	for _, key := range []tcell.Key{tcell.KeyDelete, tcell.KeyBackspace, tcell.KeyBackspace2} {
+		if view.composerDeleteKey(tcell.NewEventKey(key, 0, tcell.ModNone)) {
+			t.Errorf("%s with a selection should go to mauview", tcell.KeyNames[key])
+		}
 	}
 }
 
