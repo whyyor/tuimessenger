@@ -136,7 +136,8 @@ func (s *sixelImage) data(crop image.Rectangle) []byte {
 const (
 	transparentIndex = 255
 	// maxSixelImages prepared images are kept; the one unused longest is dropped, and fetched again if it shows.
-	maxSixelImages = 32
+	// It must hold everything on screen at once, avatars included.
+	maxSixelImages = 96
 )
 
 // sixelSpec is what a picture is prepared for: its cell box, a cell's pixel size (a font zoom changes it) and the

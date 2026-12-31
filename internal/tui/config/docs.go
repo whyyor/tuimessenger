@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -22,6 +23,10 @@ func Schema() []byte {
 		case "boolean":
 			p["type"] = "boolean"
 			p["default"] = o.Default == "true"
+		case "integer":
+			p["type"] = "integer"
+			p["default"], _ = strconv.Atoi(o.Default)
+			p["minimum"], p["maximum"] = o.Min, o.Max
 		case "color":
 			p["type"] = "string"
 			p["default"] = o.Default
@@ -123,6 +128,8 @@ func OptionsMarkdown() string {
 		values := "`true`, `false`"
 		switch {
 		case o.Type == "boolean":
+		case o.Type == "integer":
+			values = fmt.Sprintf("%d to %d", o.Min, o.Max)
 		case len(o.Enum) > 0:
 			values = "`" + strings.Join(o.Enum, "`, `") + "`"
 		case o.Key == "profile":

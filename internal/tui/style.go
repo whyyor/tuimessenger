@@ -309,6 +309,8 @@ func pinnedNote(key string) {
 		err = backendconfig.SetBool(path, section, key, v)
 	case string:
 		err = backendconfig.SetString(path, section, key, v)
+	case int:
+		err = backendconfig.SetInt(path, section, key, v)
 	}
 	if err != nil {
 		toasts.Show(toastWarning, "Changed until restart: couldn't update "+styleFileName+" ("+err.Error()+")")
@@ -327,6 +329,8 @@ func preferenceValue(prefs config.UserPreferences, key string) (any, bool) {
 		switch f.Type.Kind() {
 		case reflect.Bool:
 			return v.Field(i).Bool(), true
+		case reflect.Int:
+			return int(v.Field(i).Int()), true
 		case reflect.String:
 			if s := v.Field(i).String(); s != "" {
 				return s, true

@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/mattn/go-runewidth"
@@ -77,8 +78,8 @@ func (list *RoomList) SetSelected(roomID id.RoomID) {
 	pos := list.index(roomID)
 	if pos <= list.scrollOffset {
 		list.scrollOffset = pos - 1
-	} else if pos >= list.scrollOffset+list.height {
-		list.scrollOffset = pos - list.height + 1
+	} else if pos >= list.scrollOffset+list.visible() {
+		list.scrollOffset = pos - list.visible() + 1
 	}
 	if list.scrollOffset < 0 {
 		list.scrollOffset = 0
@@ -199,8 +200,8 @@ func (list *RoomList) OnMouseEvent(event mauview.MouseEvent) bool {
 
 func (list *RoomList) addScrollOffset(offset int) {
 	list.scrollOffset += offset
-	if list.scrollOffset > len(list.rooms)-list.height {
-		list.scrollOffset = len(list.rooms) - list.height
+	if list.scrollOffset > len(list.rooms)-list.visible() {
+		list.scrollOffset = len(list.rooms) - list.visible()
 	}
 	if list.scrollOffset < 0 {
 		list.scrollOffset = 0
@@ -305,7 +306,11 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 		}
 		drawPanelTitle(screen, 1, 0, w-2, title, ColorStatusText)
 		screen = &mauview.ProxyScreen{Parent: screen, OffsetY: 1, Width: max(w-1, 0), Height: max(h-1, 0)}
-	} else if profile != "" {
+	} else if list.detailed() {
+		w, h := screen.Size()
+		paintBackground(screen, 0, 0, w, h, ColorPane) // sets the list apart from the chat
+	}
+	if !list.panels() && profile != "" {
 		// The active profile on its own row, so a filtered list never looks like missing chats.
 		w, h := screen.Size()
 		widget.WriteLine(screen, mauview.AlignLeft, profileIcon+" "+profile, 1, 0, max(w-1, 0),
@@ -315,9 +320,19 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 	list.lock.Lock()
 	list.rooms = applyLocalSeen(list.parent.matrix, listedRooms(list.parent.matrix.ReversedRoomList.Current(), list.selected, list.hiddenNetworks()))
 	list.width, list.height = screen.Size()
-	roomSlice := list.rooms[min(len(list.rooms), list.scrollOffset):min(len(list.rooms), list.scrollOffset+list.height)]
+	rowHeight := list.rowHeight()
+	shown := (list.height + rowHeight - 1) / rowHeight // the last one may be cut off
+	roomSlice := list.rooms[min(len(list.rooms), list.scrollOffset):min(len(list.rooms), list.scrollOffset+shown)]
 	muted := list.mutedSet()
 	list.lock.Unlock()
+
+	if list.detailed() {
+		now := time.Now()
+		for i, room := range roomSlice {
+			list.drawDetailed(screen, i*rowHeight, room, muted[room.RoomID], now)
+		}
+		return
+	}
 
 	for y, room := range roomSlice {
 		unread := room.MarkedUnread || room.UnreadNotifications > 0 || room.UnreadHighlights > 0
@@ -414,11 +429,14 @@ func (list *RoomList) headerRows() int {
 // roomAt is the chat drawn on screen row y of the list (header rows included in y).
 func (list *RoomList) roomAt(y int) (id.RoomID, bool) {
 	y -= list.headerRows()
-	list.lock.RLock()
-	defer list.lock.RUnlock()
-	y += list.scrollOffset
-	if y < list.scrollOffset || y >= len(list.rooms) {
+	if y < 0 {
 		return "", false
 	}
-	return list.rooms[y].RoomID, true
+	list.lock.RLock()
+	defer list.lock.RUnlock()
+	pos := y/list.rowHeight() + list.scrollOffset
+	if pos >= len(list.rooms) {
+		return "", false
+	}
+	return list.rooms[pos].RoomID, true
 }

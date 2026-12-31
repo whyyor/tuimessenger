@@ -189,6 +189,9 @@ func (f *fakeNetworks) ReconnectUnhealthy(context.Context) []string        { ret
 func (f *fakeNetworks) FetchMedia(context.Context, string, map[string]string) (*os.File, string, error) {
 	return nil, "", mautrix.MNotFound.WithMessage("Demo media is stored locally")
 }
+func (f *fakeNetworks) RefetchPhoto(context.Context, string) (*os.File, string, error) {
+	return nil, "", os.ErrNotExist
+}
 func (f *fakeNetworks) SetNetworkSetting(context.Context, string, string, bool) error { return nil }
 func (f *fakeNetworks) SetTelegramKeys(context.Context, int, string) error            { return nil }
 func (f *fakeNetworks) EnableNetwork(context.Context, string) error                   { return nil }

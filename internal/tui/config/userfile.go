@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"codeberg.org/tslocum/cbind"
@@ -56,8 +57,10 @@ func ThemesDir() string {
 type Option struct {
 	Section string // "" (top level), "preferences" or "colors"
 	Key     string
-	Type    string // "boolean", "string" or "color"
+	Type    string // "boolean", "integer", "string" or "color"
 	Enum    []string
+	Min     int // integers
+	Max     int
 	Default string // as written in the file
 	Doc     string
 	Follows string // colours: unset, it takes this colour's value
@@ -73,7 +76,7 @@ var ColorOptions = []Option{
 	{Key: "sidebar_selection", Default: "#f92672", Doc: "The selected chat in the sidebar."},
 	{Key: "sidebar_selection_text", Default: "#fff1f3", Doc: "Text of the selected chat."},
 	{Key: "panel", Default: "#0e0e13", Doc: "Background of Ctrl+k, Ctrl+p and other popups."},
-	{Key: "pane_background", Default: "#16161d", Doc: "Background of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text)."},
+	{Key: "pane_background", Default: "#16161d", Doc: "Background of the detailed chat list and of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text)."},
 	{Key: "message_background", Default: "#22222c", Doc: "Background of others' messages (other themes: a step further toward text)."},
 	{Key: "own_message_background", Default: "#2b2a3f", Doc: "Background of your messages (other themes: a step from background toward accent)."},
 	{Key: "selection_bar", Default: "#1f1f28", Doc: "The selected row in Ctrl+k and Ctrl+p."},
@@ -91,7 +94,7 @@ var ColorOptions = []Option{
 	{Key: "toast_info", Default: "#a8a9eb", Doc: "Info toasts."},
 	{Key: "toast_warning", Default: "#f9cc6c", Doc: "Warning toasts."},
 	{Key: "toast_error", Default: "#fd6883", Doc: "Error toasts."},
-	{Key: "unread_badge", Default: "#7fb4ca", Doc: "Unread counts."},
+	{Key: "unread_badge", Default: "#f92672", Follows: "sidebar_selection", Doc: "Unread counts in the chat list."},
 	{Key: "unread_mention", Default: "#e6c384", Doc: "Unread counts with a mention of you."},
 	{Key: "pill_yellow", Default: "#e6c384", Doc: "Pills such as the Ctrl+m hint."},
 	{Key: "pill_pink", Default: "#d27e99", Doc: "The search pill."},
@@ -134,6 +137,10 @@ func PreferenceOptions() []Option {
 				if o.Default == "" {
 					o.Default = "false"
 				}
+			case reflect.Int:
+				o.Type = "integer"
+				o.Min, _ = strconv.Atoi(f.Tag.Get("min"))
+				o.Max, _ = strconv.Atoi(f.Tag.Get("max"))
 			default:
 				o.Type = "string"
 			}
@@ -360,6 +367,12 @@ func (uf *UserFile) parsePreferences(node *yaml.Node) []string {
 				problems = append(problems, fmt.Sprintf("line %d: preferences.%s is true or false, not %q", line, key, value.Value))
 				continue
 			}
+		} else if o.Type == "integer" {
+			var n int
+			if value.Decode(&n) != nil || n < o.Min || n > o.Max {
+				problems = append(problems, fmt.Sprintf("line %d: preferences.%s is a number from %d to %d, not %q", line, key, o.Min, o.Max, value.Value))
+				continue
+			}
 		} else if o.Enum != nil && !slices.Contains(o.Enum, value.Value) {
 			problems = append(problems, fmt.Sprintf("line %d: preferences.%s is one of %s, not %q", line, key, strings.Join(o.Enum, ", "), value.Value))
 			continue
@@ -454,6 +467,7 @@ func (config *Config) ApplyPreferences(uf *UserFile) []string {
 		// Readable names for the empty defaults.
 		if (key == "timestamp_style" && v.Value == "relative") || (key == "file_picker" && v.Value == "finder") ||
 			(key == "video_player" && v.Value == "window") ||
+			(key == "sidebar_style" && v.Value == "detailed") || (key == "avatars" && v.Value == "photos") ||
 			((key == "inline_url_mode" || key == "image_protocol") && v.Value == "auto") {
 			v.Value = ""
 		}

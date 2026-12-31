@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -156,6 +157,14 @@ func (f *fakeBridges) viewed() []id.RoomID {
 	f.lock.Lock()
 	defer f.lock.Unlock()
 	return append([]id.RoomID(nil), f.viewing...)
+}
+
+// RefetchPhoto serves lost photos from f.remote too.
+func (f *fakeBridges) RefetchPhoto(ctx context.Context, mediaID string) (*os.File, string, error) {
+	if f.remote[mediaID] == "" {
+		return nil, "", os.ErrNotExist
+	}
+	return f.FetchMedia(ctx, mediaID, nil)
 }
 
 // FetchMedia serves "network" files from f.remote, like a bridge downloading direct media.
@@ -704,6 +713,21 @@ func TestDirectMediaDownload(t *testing.T) {
 	_, err = e.cli.DownloadBytes(ctx, id.ContentURI{Homeserver: server, FileID: media.DirectID("whatsapp", []byte("gone"))})
 	if !errors.Is(err, mautrix.MNotFound) {
 		t.Errorf("unknown direct media: %v", err)
+	}
+}
+
+// A stored profile photo whose file is gone comes from its network again; other lost files are just not found.
+func TestLostPhotoDownload(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	lost, gone := strings.Repeat("ab", 32), strings.Repeat("cd", 32)
+	e.bridges.remote = map[string]string{lost: "photo"}
+	data, err := e.cli.DownloadBytes(ctx, id.ContentURI{Homeserver: server, FileID: lost})
+	if err != nil || string(data) != "photo" {
+		t.Errorf("got %q, %v", data, err)
+	}
+	if _, err = e.cli.DownloadBytes(ctx, id.ContentURI{Homeserver: server, FileID: gone}); !errors.Is(err, mautrix.MNotFound) {
+		t.Errorf("not a photo: %v", err)
 	}
 }
 

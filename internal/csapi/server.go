@@ -34,6 +34,9 @@ type Bridges interface {
 	// FetchMedia opens direct media (a file still on its network), downloading it the first time. It also
 	// returns the content type, which may be "" if the network didn't say.
 	FetchMedia(ctx context.Context, fileID string, params map[string]string) (*os.File, string, error)
+	// RefetchPhoto gets a profile photo from its network again when our stored copy is gone; os.ErrNotExist if it
+	// isn't a profile photo.
+	RefetchPhoto(ctx context.Context, mediaID string) (*os.File, string, error)
 	// ReconnectUnhealthy reconnects networks whose connection looks broken and returns their names.
 	ReconnectUnhealthy(ctx context.Context) []string
 	// Networks lists the running networks with their state and settings.

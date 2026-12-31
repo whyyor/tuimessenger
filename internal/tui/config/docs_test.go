@@ -165,3 +165,18 @@ keybindings:
 		t.Errorf("broken YAML: %q", problems)
 	}
 }
+
+// Numbers are checked against their range, and unset ones keep their default.
+func TestIntegerPreference(t *testing.T) {
+	for value, ok := range map[string]bool{"20": true, "38": true, "80": true, "19": false, "81": false, "wide": false} {
+		uf, problems := ParseUserFile([]byte("preferences:\n  sidebar_width: "+value+"\n"), t.TempDir())
+		if (problems == nil) != ok {
+			t.Errorf("%s: %q", value, problems)
+		}
+		cfg := NewConfigAt(t.TempDir(), t.TempDir())
+		cfg.ApplyPreferences(uf)
+		if (cfg.Preferences.SidebarWidth != 0) != ok || !cfg.Preferences.MessagePreviews {
+			t.Errorf("%s: %+v", value, cfg.Preferences)
+		}
+	}
+}

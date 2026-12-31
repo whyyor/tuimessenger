@@ -61,6 +61,8 @@ type MainView struct {
 	lastFocusTime time.Time
 	// browsing is set while ↓/↑ flip through rooms; see handleBrowseKey.
 	browsing bool
+	// sidebarWidth is the chat list's width on screen, in columns.
+	sidebarWidth int
 	// hintRows maps hint-screen unread rows to rooms for mouse clicks.
 	hintRows []hintRow
 
@@ -72,12 +74,41 @@ type MainView struct {
 	notifyOnce    sync.Once
 }
 
-// roomListWidth is the sidebar's width in columns.
-const roomListWidth = 25
+// The sidebar's width in columns when sidebar_width isn't set.
+const (
+	detailedListWidth = 38
+	compactListWidth  = 25
+)
+
+// sidebarWidthFor is the sidebar's width in a window of the given width: sidebar_width, up to half the window, or
+// else the style's own width, up to a third. Neither limit squeezes it below the compact width.
+func sidebarWidthFor(prefs *config.UserPreferences, window int) int {
+	want, limit := prefs.SidebarWidth, window/2
+	if want <= 0 {
+		want, limit = detailedListWidth, window/3
+		if prefs.SidebarStyle == "compact" {
+			want = compactListWidth
+		}
+	}
+	return min(want, max(limit, compactListWidth))
+}
+
+// layoutSidebar puts the chat list and the chat side by side. mauview can't resize a part, so they're put together
+// again when the width changes.
+func (view *MainView) layoutSidebar(window int) {
+	width := sidebarWidthFor(&view.config.Preferences, window)
+	if view.flex != nil && width == view.sidebarWidth {
+		return
+	}
+	view.sidebarWidth = width
+	view.flex = mauview.NewFlex().SetDirection(mauview.FlexColumn).
+		AddFixedComponent(view.roomList, width).
+		AddProportionalComponent(view.roomView, 1)
+	view.flex.SetFocused(view.roomView)
+}
 
 func (ui *App) NewMainView() mauview.Component {
 	mainView := &MainView{
-		flex:     mauview.NewFlex().SetDirection(mauview.FlexColumn),
 		roomView: mauview.NewBox(nil).SetBorder(false),
 
 		matrix: ui.gmx,
@@ -92,9 +123,7 @@ func (ui *App) NewMainView() mauview.Component {
 	go mainView.tickNetworks()
 	//mainView.cmdProcessor = NewCommandProcessor(mainView)
 
-	mainView.flex.
-		AddFixedComponent(mainView.roomList, roomListWidth).
-		AddProportionalComponent(mainView.roomView, 1)
+	mainView.layoutSidebar(0) // Draw knows the window's width
 	mainView.BumpFocus(nil)
 
 	ui.MainView = mainView
@@ -128,12 +157,13 @@ func (view *MainView) Draw(screen mauview.Screen) {
 			view.roomView.Draw(screen)
 		}
 	} else {
+		width, height := screen.Size()
+		view.layoutSidebar(width)
 		view.flex.Draw(screen)
 		if view.currentRoom == nil {
 			// No chat open: the same hint, in the chat area beside the sidebar.
-			width, height := screen.Size()
-			view.drawEmptyHint(&mauview.ProxyScreen{Parent: screen, OffsetX: roomListWidth,
-				Width: max(width-roomListWidth, 0), Height: height})
+			view.drawEmptyHint(&mauview.ProxyScreen{Parent: screen, OffsetX: view.sidebarWidth,
+				Width: max(width-view.sidebarWidth, 0), Height: height})
 		}
 	}
 
@@ -197,7 +227,7 @@ func (view *MainView) hintClick(event mauview.MouseEvent) bool {
 		return false
 	}
 	x, y := event.Position()
-	if !view.config.Preferences.HideRoomList && x < roomListWidth {
+	if !view.config.Preferences.HideRoomList && x < view.sidebarWidth {
 		return false
 	}
 	for _, row := range view.hintRows {
@@ -249,7 +279,7 @@ func (view *MainView) drawUnreadList(screen mauview.Screen, width, hintY int) {
 		widget.WriteLine(screen, mauview.AlignLeft, strconv.Itoa(i+1), x, y, 1, dim)
 		icon, iconColor := BridgeIconColor(room.Bridge)
 		widget.WriteLine(screen, mauview.AlignLeft, icon, x+2, y, 2, tcell.StyleDefault.Foreground(iconColor))
-		badge, badgeColor := "●", ColorUnreadBadge
+		badge, badgeStyle := "●", tcell.StyleDefault.Bold(true)
 		if room.UnreadMessages > 0 {
 			badge = "99+"
 			if room.UnreadMessages < 100 {
@@ -257,11 +287,10 @@ func (view *MainView) drawUnreadList(screen mauview.Screen, width, hintY int) {
 			}
 		}
 		if room.UnreadHighlights > 0 {
-			badgeColor = ColorUnreadHighlight
+			badgeStyle = badgeStyle.Foreground(ColorUnreadHighlight)
 		}
 		badgeW := runewidth.StringWidth(badge)
-		widget.WriteLine(screen, mauview.AlignLeft, badge, x+blockW-badgeW, y, badgeW,
-			tcell.StyleDefault.Foreground(badgeColor).Bold(true))
+		widget.WriteLine(screen, mauview.AlignLeft, badge, x+blockW-badgeW, y, badgeW, badgeStyle)
 		nameMax := blockW - 4 - badgeW - 1
 		writeNameAlias(screen, x+4, y, nameMax, room.Name, view.showAlias(room.RoomID), tcell.StyleDefault.Bold(true), dim)
 		view.hintRows = append(view.hintRows, hintRow{y: y, roomID: room.RoomID})
@@ -451,7 +480,7 @@ func (view *MainView) OnKeyEvent(event mauview.KeyEvent) bool {
 	case "prev_room":
 		view.SwitchRoom(view.roomList.Previous())
 	case "search_rooms":
-		view.ShowModal(NewFuzzySearchModal(view, 60, 18))
+		view.openSwitcher()
 	case "switch_profile":
 		view.ShowModal(NewProfileSwitcher(view))
 	case "scroll_up":
@@ -588,7 +617,9 @@ func (view *MainView) handleBrowseKey(event mauview.KeyEvent) bool {
 func (view *MainView) tickRelativeTimes() {
 	for range time.Tick(30 * time.Second) {
 		prefs := view.config.Preferences
-		if view.currentRoom != nil && !prefs.ClassicLayout && prefs.TimestampStyle == "" {
+		inChat := view.currentRoom != nil && !prefs.ClassicLayout
+		inList := !prefs.HideRoomList && prefs.SidebarStyle != "compact"
+		if prefs.TimestampStyle == "" && (inChat || inList) {
 			view.parent.Render()
 		}
 	}

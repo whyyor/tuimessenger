@@ -64,6 +64,12 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) {
 		}
 	} else {
 		file, err = s.Media.Open(mediaID)
+		if errors.Is(err, os.ErrNotExist) {
+			var contentType string
+			if file, contentType, err = s.Bridges.RefetchPhoto(r.Context(), mediaID); contentType != "" {
+				w.Header().Set("Content-Type", contentType)
+			}
+		}
 	}
 	if errors.Is(err, media.ErrInvalidID) || errors.Is(err, os.ErrNotExist) {
 		writeError(w, mautrix.MNotFound.WithMessage("Media not found"))

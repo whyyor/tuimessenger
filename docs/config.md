@@ -116,12 +116,12 @@ tuimessenger:
 |---|---|
 | `background` / `text` | `background` / `text`: the whole screen |
 | `primary` | `accent` (composer bar), `selection` |
-| `accent` | `sidebar_selection`, Ctrl+k's pill, `pill_pink` |
+| `accent` | `sidebar_selection`, Ctrl+k's pill, unread counts, `pill_pink` |
 | `backgroundPanel` | `panel` (Ctrl+k, Ctrl+p) |
 | `backgroundElement` | `selection_bar`, `code_background` |
 | `border` | `border` |
 | `text` / `textMuted` | `bar_text` / `dim_text` |
-| `success` / `info` / `warning` / `error` | toasts, Ctrl+p's pill, unread counts, pills |
+| `success` / `info` / `warning` / `error` | toasts, Ctrl+p's pill, pills |
 | `secondary` | `pill_violet` |
 | `markdownCode` | `inline_code` |
 | `background` (or `selectedListItemText`) | text on selections and pills |
@@ -196,6 +196,10 @@ Generated from tuimessenger's code, so it's always complete.
 | `file_picker` | `finder` | `finder`, `yazi` | What /upload and the attach key open to pick files: the system dialog (Finder on macOS, zenity on Linux) or yazi in the terminal. |
 | `video_player` | `window` | `window`, `terminal` | Where mpv plays videos and GIFs (p): in its own window (smooth), or inside the terminal (no extra window, but choppy: the terminal gets every frame as an image). Without a desktop (SSH) it's always the terminal. |
 | `sidebar_on_start` | `true` | `true`, `false` | Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session). |
+| `sidebar_style` | `detailed` | `detailed`, `compact` | How the chat list and Ctrl+k look: detailed (avatars, times and unread counts, and last messages in the chat list) or compact (network, name and unread count only). |
+| `sidebar_width` | `38` | 20 to 80 | The chat list's width in columns (unset: 38, or 25 when compact). At most half the window. |
+| `avatars` | `photos` | `photos`, `initials`, `off` | Avatars in the detailed chat list and Ctrl+k: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off. |
+| `message_previews` | `true` | `true`, `false` | Show each chat's last message in the detailed chat list. |
 | `hide_aliases` | `false` | `true`, `false` | Keep your chat aliases out of lists and headers; they still match when searching. |
 | `hide_timestamp` | `false` | `true`, `false` | Hide message times in the classic layout. |
 | `bare_message_view` | `false` | `true`, `false` | Plain text messages without images or formatting (also Ctrl+l / Alt+l, the pager). |
@@ -240,7 +244,7 @@ The defaults are the `tuimessenger` theme's. A colour marked *follows* takes the
 | `sidebar_selection` | `#f92672` | The selected chat in the sidebar. |
 | `sidebar_selection_text` | `#fff1f3` | Text of the selected chat. |
 | `panel` | `#0e0e13` | Background of Ctrl+k, Ctrl+p and other popups. |
-| `pane_background` | `#16161d` | Background of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text). |
+| `pane_background` | `#16161d` | Background of the detailed chat list and of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text). |
 | `message_background` | `#22222c` | Background of others' messages (other themes: a step further toward text). |
 | `own_message_background` | `#2b2a3f` | Background of your messages (other themes: a step from background toward accent). |
 | `selection_bar` | `#1f1f28` | The selected row in Ctrl+k and Ctrl+p. |
@@ -258,7 +262,7 @@ The defaults are the `tuimessenger` theme's. A colour marked *follows* takes the
 | `toast_info` | `#a8a9eb` | Info toasts. |
 | `toast_warning` | `#f9cc6c` | Warning toasts. |
 | `toast_error` | `#fd6883` | Error toasts. |
-| `unread_badge` | `#7fb4ca` | Unread counts. |
+| `unread_badge` | `#f92672` | Unread counts in the chat list. *Follows `sidebar_selection`.* |
 | `unread_mention` | `#e6c384` | Unread counts with a mention of you. |
 | `pill_yellow` | `#e6c384` | Pills such as the Ctrl+m hint. |
 | `pill_pink` | `#d27e99` | The search pill. |

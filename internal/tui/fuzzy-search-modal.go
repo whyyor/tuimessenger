@@ -24,6 +24,7 @@ import (
 	"github.com/lithammer/fuzzysearch/fuzzy"
 	"github.com/mattn/go-runewidth"
 	"go.mau.fi/mauview"
+	"maunium.net/go/mautrix/id"
 
 	"github.com/whyyor/tuimessenger/internal/rpc/store"
 	"github.com/whyyor/tuimessenger/internal/tui/config"
@@ -55,13 +56,31 @@ type FuzzySearchModal struct {
 	everything bool
 	frame      *panelFrame
 
+	// detailed draws chats with initials, count and time; muted is for those rows. Both are as when this opened.
+	detailed bool
+	muted    map[id.RoomID]bool
+
 	// The centred box and the size it wants; Draw fits it to the screen.
 	center       *mauview.Centerer
 	wantW, wantH int
 }
 
+// openSwitcher shows Ctrl+k.
+func (view *MainView) openSwitcher() {
+	width, height := 60, 18
+	if view.roomList.detailed() {
+		width, height = 44, 14 // nine chats
+	}
+	view.ShowModal(NewFuzzySearchModal(view, width, height))
+}
+
 func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearchModal {
-	fs := &FuzzySearchModal{parent: mainView}
+	fs := &FuzzySearchModal{parent: mainView, detailed: mainView.roomList.detailed(), muted: mainView.roomList.mutedSet()}
+	promptText, promptWidth := searchPrompt, runewidth.StringWidth(searchPrompt)
+	if fs.detailed {
+		promptText = " " + searchPrompt // under the initials, and typing under the names
+		promptWidth = fs.iconColumn() + 2
+	}
 	fs.loadRooms()
 
 	fs.results = &fuzzyResultsView{parent: fs}
@@ -76,11 +95,11 @@ func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearch
 	// under the names), then a padding row. The best match sits nearest it.
 	prompt := mauview.NewTextView().
 		// nf-md-magnify: a larger, bolder glyph than Font Awesome's search.
-		SetText(searchPrompt).
+		SetText(promptText).
 		SetTextColor(ColorComposerBar)
 	inputRow := mauview.NewFlex().
 		SetDirection(mauview.FlexColumn).
-		AddFixedComponent(prompt, 4).
+		AddFixedComponent(prompt, promptWidth).
 		AddProportionalComponent(fs.search, 1)
 	flex := mauview.NewFlex().
 		SetDirection(mauview.FlexRow).
@@ -267,6 +286,13 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 		fs.scrollOffset = fs.selected - height + 1
 	}
 	accentStyle := tcell.StyleDefault.Foreground(ColorTitlePill)
+	now, timeWidth := time.Now(), 0
+	if fs.detailed {
+		for _, match := range fs.matches[min(fs.scrollOffset, len(fs.matches)):min(fs.scrollOffset+height, len(fs.matches))] {
+			when := listTime(fs.roomList[match.OriginalIndex].SortingTimestamp, fs.parent.config.Preferences.TimestampStyle, now)
+			timeWidth = max(timeWidth, runewidth.StringWidth(when)) // one column for all of them keeps the counts in line
+		}
+	}
 	for visRow := 0; visRow < height; visRow++ {
 		i := fs.scrollOffset + visRow
 		// Best match at the bottom, right above the prompt.
@@ -275,6 +301,10 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 			break
 		}
 		entry := fs.roomList[fs.matches[i].OriginalIndex]
+		if fs.detailed {
+			fr.drawDetailed(screen, y, width, entry, i == fs.selected, now, timeWidth)
+			continue
+		}
 		// One grid for the whole switcher: ▌ and › in column 0, icons, the
 		// count and typed text in 2, names in 4. The panel pads the edges.
 		rowStyle := tcell.StyleDefault
@@ -309,6 +339,56 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 		}
 		writeNameAlias(screen, 4, y, nameMax, entry.Name, fs.parent.showAlias(entry.RoomID), rowStyle, aliasDim(rowStyle))
 	}
+}
+
+// iconColumn is where the network icons start in the detailed look: after the initials, unless avatars are off.
+func (fs *FuzzySearchModal) iconColumn() int {
+	if fs.parent.config.Preferences.Avatars == "off" {
+		return 2
+	}
+	return 5
+}
+
+// drawDetailed draws one chat on row y: photo, or initials in the colour of its avatar in the sidebar, network, name, unread
+// count and time.
+func (fr *fuzzyResultsView) drawDetailed(screen mauview.Screen, y, width int, entry *store.RoomListEntry, selected bool, now time.Time, timeWidth int) {
+	fs := fr.parent
+	prefs := &fs.parent.config.Preferences
+	loggedOut, muted := networkLoggedOut(entry.Bridge), fs.muted[entry.RoomID]
+	row := tcell.StyleDefault
+	if selected {
+		row = row.Background(ColorBarBackground)
+		widget.WriteLinePadded(screen, mauview.AlignLeft, "", 0, y, width, row)
+		screen.SetContent(0, y, '▌', nil, row.Foreground(ColorTitlePill))
+	}
+	dim := row.Foreground(ColorStatusText)
+	unread := (entry.MarkedUnread || !entry.UnreadCounts.IsZero()) && !muted
+	name := row.Bold(unread || selected)
+	icon, iconColor := BridgeIconColor(entry.Bridge)
+	if loggedOut {
+		name, iconColor = dim, ColorStatusText
+	}
+	x := fs.iconColumn()
+	behind := tcell.ColorDefault
+	if selected {
+		behind = ColorBarBackground
+	}
+	if prefs.Avatars != "off" && !drawAvatarPhoto(screen, fs.parent.matrix, prefs, 2, y, 2, 1, entry.Avatar, behind, loggedOut) {
+		color, _ := avatarColors(entry.RoomID, loggedOut)
+		widget.WriteLine(screen, mauview.AlignLeft, initials(entry.Name), 2, y, 2, row.Foreground(color).Bold(true))
+	}
+	widget.WriteLine(screen, mauview.AlignLeft, icon, x, y, 2, row.Foreground(iconColor))
+	x += 2
+
+	end := width - 2 // as much space as before the initials
+	if when := listTime(entry.SortingTimestamp, prefs.TimestampStyle, now); when != "" {
+		writeRight(screen, when, end, y, dim)
+	}
+	if timeWidth > 0 {
+		end -= timeWidth + 1
+	}
+	end = drawCounts(screen, entry, end, y, row, false, muted, drafts.has(entry.RoomID))
+	writeNameAlias(screen, x, y, max(end-x, 0), entry.Name, fs.parent.showAlias(entry.RoomID), name, aliasDim(row))
 }
 
 // searchPrompt puts the magnifier in column 1 and typing in column 4,

@@ -82,7 +82,7 @@
         },
         "pane_background": {
           "default": "#16161d",
-          "description": "Background of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text).",
+          "description": "Background of the detailed chat list and of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text).",
           "pattern": "^(#[0-9a-fA-F]{6}|[a-z]+)$",
           "type": "string"
         },
@@ -213,8 +213,8 @@
           "type": "string"
         },
         "unread_badge": {
-          "default": "#7fb4ca",
-          "description": "Unread counts.",
+          "default": "#f92672",
+          "description": "Unread counts in the chat list.",
           "pattern": "^(#[0-9a-fA-F]{6}|[a-z]+)$",
           "type": "string"
         },
@@ -333,6 +333,16 @@
       "additionalProperties": false,
       "description": "Preferences; they win over the ones Ctrl+p saves.",
       "properties": {
+        "avatars": {
+          "default": "photos",
+          "description": "Avatars in the detailed chat list and Ctrl+k: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off.",
+          "enum": [
+            "photos",
+            "initials",
+            "off"
+          ],
+          "type": "string"
+        },
         "backspace1_removes_word": {
           "default": true,
           "description": "Backspace deletes a whole word (in terminals that send it as ^H, e.g. Ctrl+Backspace in some).",
@@ -423,6 +433,11 @@
           ],
           "type": "string"
         },
+        "message_previews": {
+          "default": true,
+          "description": "Show each chat's last message in the detailed chat list.",
+          "type": "boolean"
+        },
         "profile": {
           "default": "all",
           "description": "The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles.",
@@ -437,6 +452,22 @@
           "default": true,
           "description": "Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session).",
           "type": "boolean"
+        },
+        "sidebar_style": {
+          "default": "detailed",
+          "description": "How the chat list and Ctrl+k look: detailed (avatars, times and unread counts, and last messages in the chat list) or compact (network, name and unread count only).",
+          "enum": [
+            "detailed",
+            "compact"
+          ],
+          "type": "string"
+        },
+        "sidebar_width": {
+          "default": 38,
+          "description": "The chat list's width in columns (unset: 38, or 25 when compact). At most half the window.",
+          "maximum": 80,
+          "minimum": 20,
+          "type": "integer"
         },
         "timestamp_style": {
           "default": "relative",
