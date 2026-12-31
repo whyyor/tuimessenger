@@ -34,13 +34,13 @@ func TestDetailedSwitcher(t *testing.T) {
 	fs.muted = map[id.RoomID]bool{"!Mom:x": true}
 	fs.search.SetText("m") // all have an m
 	sim, rows := drawSwitcherAt(fs, 60, 20)
-	const left, bottom = 9, 12 // the panel's first inner column, and the best match's row
+	const left, bottom = 9, 13 // the panel's first inner column, and the best match's row
 	whatsapp, _ := BridgeIconColor("whatsapp")
 	slack, _ := BridgeIconColor("slack")
 	for y, want := range map[int]string{
-		bottom - 2: "  DT " + slack + " Design team                1  120d",
-		bottom - 1: "  MO " + whatsapp + " Mom                       " + mutedIcon + " 7   5m",
-		bottom:     "▌ MA " + whatsapp + " Maya                       2    4m",
+		bottom - 2: "  DT " + slack + " Design team                1 120d",
+		bottom - 1: "  MO " + whatsapp + " Mom                      " + mutedIcon + " 7   5m",
+		bottom:     "▌ MA " + whatsapp + " Maya                       2   4m",
 		bottom + 1: "",
 		bottom + 2: "  \U000f0349    m",
 	} {
@@ -51,6 +51,16 @@ func TestDetailedSwitcher(t *testing.T) {
 	_, _, style, _ := sim.GetContent(left+2, bottom)
 	if fg, _, _ := style.Decompose(); fg != avatarColor("!Maya:x") {
 		t.Error("the initials have the colour of the chat's avatar")
+	}
+
+	for _, x := range []int{34, 35} { // where the count is, and beside it
+		_, _, style, _ = sim.GetContent(left+x, bottom-2)
+		if fg, bg, _ := style.Decompose(); fg == ColorUnreadBadge || bg == ColorUnreadBadge {
+			t.Error("counts are in the text's colour here")
+		}
+	}
+	if title := slices.IndexFunc(rows, func(row string) bool { return strings.Contains(row, "Chats") }); strings.TrimSpace(rows[title+1]) != "" {
+		t.Error("an empty row under the title")
 	}
 
 	main.config.Preferences.Avatars, main.config.Preferences.TimestampStyle = "off", "off"

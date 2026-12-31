@@ -214,7 +214,7 @@
         },
         "unread_badge": {
           "default": "#f92672",
-          "description": "Unread counts.",
+          "description": "Unread counts in the chat list.",
           "pattern": "^(#[0-9a-fA-F]{6}|[a-z]+)$",
           "type": "string"
         },

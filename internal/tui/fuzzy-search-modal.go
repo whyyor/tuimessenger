@@ -69,18 +69,17 @@ type FuzzySearchModal struct {
 func (view *MainView) openSwitcher() {
 	width, height := 60, 18
 	if view.roomList.detailed() {
-		width, height = 44, 13 // nine chats
+		width, height = 44, 14 // nine chats
 	}
 	view.ShowModal(NewFuzzySearchModal(view, width, height))
 }
 
 func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearchModal {
 	fs := &FuzzySearchModal{parent: mainView, detailed: mainView.roomList.detailed(), muted: mainView.roomList.mutedSet()}
-	promptText, promptWidth, topGap := searchPrompt, runewidth.StringWidth(searchPrompt), 1
+	promptText, promptWidth := searchPrompt, runewidth.StringWidth(searchPrompt)
 	if fs.detailed {
 		promptText = " " + searchPrompt // under the initials, and typing under the names
 		promptWidth = fs.iconColumn() + 2
-		topGap = 0
 	}
 	fs.loadRooms()
 
@@ -104,7 +103,7 @@ func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearch
 		AddProportionalComponent(fs.search, 1)
 	flex := mauview.NewFlex().
 		SetDirection(mauview.FlexRow).
-		AddFixedComponent(spacer{}, topGap).
+		AddFixedComponent(spacer{}, 1).
 		AddProportionalComponent(fs.results, 1).
 		AddFixedComponent(spacer{}, 1).
 		AddFixedComponent(inputRow, 1)
@@ -377,14 +376,14 @@ func (fr *fuzzyResultsView) drawDetailed(screen mauview.Screen, y, width int, en
 	widget.WriteLine(screen, mauview.AlignLeft, icon, x, y, 2, row.Foreground(iconColor))
 	x += 2
 
-	end := width - 1
+	end := width - 2 // as much space as before the initials
 	if when := listTime(entry.SortingTimestamp, prefs.TimestampStyle, now); when != "" {
 		writeRight(screen, when, end, y, dim)
 	}
 	if timeWidth > 0 {
 		end -= timeWidth + 1
 	}
-	end = drawCounts(screen, entry, end, y, row, muted, drafts.has(entry.RoomID))
+	end = drawCounts(screen, entry, end, y, row, false, muted, drafts.has(entry.RoomID))
 	writeNameAlias(screen, x, y, max(end-x, 0), entry.Name, fs.parent.showAlias(entry.RoomID), name, aliasDim(row))
 }
 

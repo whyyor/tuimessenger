@@ -94,7 +94,7 @@ var ColorOptions = []Option{
 	{Key: "toast_info", Default: "#a8a9eb", Doc: "Info toasts."},
 	{Key: "toast_warning", Default: "#f9cc6c", Doc: "Warning toasts."},
 	{Key: "toast_error", Default: "#fd6883", Doc: "Error toasts."},
-	{Key: "unread_badge", Default: "#f92672", Follows: "sidebar_selection", Doc: "Unread counts."},
+	{Key: "unread_badge", Default: "#f92672", Follows: "sidebar_selection", Doc: "Unread counts in the chat list."},
 	{Key: "unread_mention", Default: "#e6c384", Doc: "Unread counts with a mention of you."},
 	{Key: "pill_yellow", Default: "#e6c384", Doc: "Pills such as the Ctrl+m hint."},
 	{Key: "pill_pink", Default: "#d27e99", Doc: "The search pill."},

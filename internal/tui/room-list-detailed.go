@@ -34,7 +34,7 @@ func (list *RoomList) visible() int {
 }
 
 // drawDetailed draws one chat on rows y and y+1: its avatar beside name and time, then network, last message and
-// unread count. Columns: the selection's ▌ in 0, the avatar from 2, text after it, one empty at the right.
+// unread count. Columns: the selection's ▌ in 0, the avatar from 1, text after it, two empty at the right.
 func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.RoomListEntry, muted bool, now time.Time) {
 	prefs := &list.parent.config.Preferences
 	selected := room.RoomID == list.selected
@@ -62,7 +62,7 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 	if prefs.Avatars != "off" {
 		drawAvatar(screen, prefs.ImageProtocol, avatarColumn, y, room.RoomID, room.Name, selected, loggedOut)
 	}
-	right := list.width - 1 // the text ends before this column
+	right := list.width - rightMargin // the text ends before this column
 
 	end := right
 	if when := listTime(room.SortingTimestamp, prefs.TimestampStyle, now); when != "" {
@@ -70,7 +70,7 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 	}
 	writeNameAlias(screen, x, y, max(end-x, 0), room.Name, list.parent.showAlias(room.RoomID), name, aliasDim(row))
 
-	end = drawCounts(screen, room, right, y+1, row, muted, !selected && drafts.has(room.RoomID))
+	end = drawCounts(screen, room, right, y+1, row, true, muted, !selected && drafts.has(room.RoomID))
 	icon, iconColor := BridgeIconColor(room.Bridge)
 	if loggedOut {
 		iconColor = ColorStatusText
@@ -83,18 +83,24 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 	}
 }
 
-// drawCounts writes a chat's unread count (a solid block; plain and grey when muted), bell and draft mark so that they
-// end before column end, and returns where what's left of them must end.
-func drawCounts(screen mauview.Screen, room *store.RoomListEntry, end, y int, row tcell.Style, muted, draft bool) int {
+// drawCounts writes a chat's unread count (on a solid block, or plain in the text's colour; grey when muted), bell and
+// draft mark so that they end before column end, and returns where what's left of them must end.
+func drawCounts(screen mauview.Screen, room *store.RoomListEntry, end, y int, row tcell.Style, block, muted, draft bool) int {
 	dim := row.Foreground(ColorStatusText)
 	if count := unreadLabel(room); count != "" {
 		style := dim
 		if !muted && !networkLoggedOut(room.Bridge) {
-			color := ColorUnreadBadge
-			if room.UnreadHighlights > 0 {
-				color = ColorUnreadHighlight
+			mention := room.UnreadHighlights > 0
+			style = row.Bold(true)
+			if block {
+				color := ColorUnreadBadge
+				if mention {
+					color = ColorUnreadHighlight
+				}
+				count, style = " "+count+" ", tcell.StyleDefault.Background(color).Foreground(textOn(color)).Bold(true)
+			} else if mention {
+				style = style.Foreground(ColorUnreadHighlight)
 			}
-			count, style = " "+count+" ", tcell.StyleDefault.Background(color).Foreground(textOn(color)).Bold(true)
 		}
 		end = writeRight(screen, count, end, y, style)
 	}
@@ -124,8 +130,12 @@ func textOn(color tcell.Color) tcell.Color {
 	return tcell.NewHexColor(0xfff1f3)
 }
 
-// avatarColumn is where a two-line chat's avatar starts.
-const avatarColumn = 2
+// avatarColumn is where a two-line chat's avatar starts, and rightMargin the empty columns at its other end: one more,
+// as terminals usually have some padding of their own at the left of the first column.
+const (
+	avatarColumn = 1
+	rightMargin  = 2
+)
 
 // chatTextColumn is where a two-line chat's name and message start.
 func chatTextColumn(prefs *config.UserPreferences) int {
