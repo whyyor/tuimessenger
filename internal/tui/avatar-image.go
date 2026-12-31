@@ -53,16 +53,19 @@ func avatarFontHas(letters string) bool {
 }
 
 // drawAvatarImage draws the tile as a picture, as text can't sit halfway between its two rows. False when it can't.
-func drawAvatarImage(screen mauview.Screen, protocol string, x, y int, letters string, tile, text tcell.Color) bool {
+func drawAvatarImage(screen mauview.Screen, protocol string, x, y int, letters string, tile, text, behind tcell.Color) bool {
 	if !avatarFontHas(letters) {
 		return false
 	}
 	cellW, cellH := messages.CellSize()
 	key := fmt.Sprintf("avatar:%s:%06x:%06x:%dx%d", letters, tile.Hex(), text.Hex(), cellW, cellH)
-	return drawCellImage(screen, protocol, key, x, y, avatarWidth, avatarHeight, tile, func() []byte {
+	return drawCellImage(screen, protocol, key, x, y, avatarWidth, avatarHeight, behind, func() []byte {
 		return avatarPNG(letters, tile, text, cellW, cellH)
 	})
 }
+
+// avatarGap is the see-through part above and below a tile, in percent of a row.
+const avatarGap = 17
 
 // avatarPNG is a tile with its letters in the exact middle, as large as the terminal's own text.
 func avatarPNG(letters string, tile, text tcell.Color, cellW, cellH int) []byte {
@@ -76,7 +79,8 @@ func avatarPNG(letters string, tile, text tcell.Color, cellW, cellH int) []byte 
 	}
 	defer face.Close()
 	img := image.NewRGBA(image.Rect(0, 0, avatarWidth*cellW, avatarHeight*cellH))
-	draw.Draw(img, img.Bounds(), image.NewUniform(rgbaOf(tile)), image.Point{}, draw.Src)
+	gap := cellH * avatarGap / 100
+	draw.Draw(img, image.Rect(0, gap, img.Bounds().Dx(), img.Bounds().Dy()-gap), image.NewUniform(rgbaOf(tile)), image.Point{}, draw.Src)
 	d := font.Drawer{Dst: img, Src: image.NewUniform(rgbaOf(text)), Face: face}
 	d.Dot = fixed.Point26_6{
 		X: (fixed.I(img.Bounds().Dx()) - d.MeasureString(letters)) / 2,

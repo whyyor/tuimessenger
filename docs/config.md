@@ -196,10 +196,10 @@ Generated from tuimessenger's code, so it's always complete.
 | `file_picker` | `finder` | `finder`, `yazi` | What /upload and the attach key open to pick files: the system dialog (Finder on macOS, zenity on Linux) or yazi in the terminal. |
 | `video_player` | `window` | `window`, `terminal` | Where mpv plays videos and GIFs (p): in its own window (smooth), or inside the terminal (no extra window, but choppy: the terminal gets every frame as an image). Without a desktop (SSH) it's always the terminal. |
 | `sidebar_on_start` | `true` | `true`, `false` | Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session). |
-| `sidebar_style` | `detailed` | `detailed`, `compact` | How the chat list and Ctrl+k look: detailed (two lines per chat, with avatar, last message and time) or compact (one line). |
+| `sidebar_style` | `detailed` | `detailed`, `compact` | How the chat list and Ctrl+k look: detailed (avatars, times and unread counts, and last messages in the chat list) or compact (network, name and unread count only). |
 | `sidebar_width` | `38` | 20 to 80 | The chat list's width in columns (unset: 38, or 25 when compact). At most half the window. |
-| `avatars` | `initials` | `initials`, `off` | Avatars in the detailed chat list and Ctrl+k: a tinted square with the chat's initials (in its middle where the terminal shows images), or off. |
-| `message_previews` | `true` | `true`, `false` | Show each chat's last message in the detailed chat list and Ctrl+k. |
+| `avatars` | `initials` | `initials`, `off` | Avatars in the detailed chat list and Ctrl+k: the chat's initials, on a tinted square in the chat list, or off. |
+| `message_previews` | `true` | `true`, `false` | Show each chat's last message in the detailed chat list. |
 | `hide_aliases` | `false` | `true`, `false` | Keep your chat aliases out of lists and headers; they still match when searching. |
 | `hide_timestamp` | `false` | `true`, `false` | Hide message times in the classic layout. |
 | `bare_message_view` | `false` | `true`, `false` | Plain text messages without images or formatting (also Ctrl+l / Alt+l, the pager). |

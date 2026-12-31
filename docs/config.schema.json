@@ -335,7 +335,7 @@
       "properties": {
         "avatars": {
           "default": "initials",
-          "description": "Avatars in the detailed chat list and Ctrl+k: a tinted square with the chat's initials (in its middle where the terminal shows images), or off.",
+          "description": "Avatars in the detailed chat list and Ctrl+k: the chat's initials, on a tinted square in the chat list, or off.",
           "enum": [
             "initials",
             "off"
@@ -434,7 +434,7 @@
         },
         "message_previews": {
           "default": true,
-          "description": "Show each chat's last message in the detailed chat list and Ctrl+k.",
+          "description": "Show each chat's last message in the detailed chat list.",
           "type": "boolean"
         },
         "profile": {
@@ -454,7 +454,7 @@
         },
         "sidebar_style": {
           "default": "detailed",
-          "description": "How the chat list and Ctrl+k look: detailed (two lines per chat, with avatar, last message and time) or compact (one line).",
+          "description": "How the chat list and Ctrl+k look: detailed (avatars, times and unread counts, and last messages in the chat list) or compact (network, name and unread count only).",
           "enum": [
             "detailed",
             "compact"
