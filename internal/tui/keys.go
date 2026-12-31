@@ -12,10 +12,12 @@ import (
 func keyOf(event mauview.KeyEvent) config.Keybind {
 	key, ch, mod := event.Key(), event.Rune(), event.Modifiers()
 	switch {
+	case key == tcell.KeyEscape:
+		ch = 0 // Windows sends Escape with its character (27), other systems without
 	case key == tcell.KeyRune:
 		mod &^= tcell.ModShift
 	case key > tcell.KeyNUL && key < ' ' && key != tcell.KeyBackspace && key != tcell.KeyTab &&
-		key != tcell.KeyEnter && key != tcell.KeyEscape:
+		key != tcell.KeyEnter:
 		// A control key, however it was encoded: Ctrl with its character, as the tables store it.
 		ch, mod = rune(key), mod|tcell.ModCtrl
 	}
