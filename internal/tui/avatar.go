@@ -51,9 +51,17 @@ func initials(name string) string {
 
 // avatarColor is a chat's tile colour: always the same one, from the theme's pill colours.
 func avatarColor(roomID id.RoomID) tcell.Color {
-	colors := [...]tcell.Color{ColorPillYellow, ColorPillPink, ColorPillGreen, ColorPillBlue, ColorPillViolet}
+	return pickColor(string(roomID), ColorPillYellow, ColorPillPink, ColorPillGreen, ColorPillBlue, ColorPillViolet)
+}
+
+// personColor is someone's colour in a group, for their name and tile. Violet is yours.
+func personColor(userID id.UserID) tcell.Color {
+	return pickColor(string(userID), ColorPillYellow, ColorPillPink, ColorPillGreen, ColorPillBlue)
+}
+
+func pickColor(key string, colors ...tcell.Color) tcell.Color {
 	h := fnv.New32a()
-	_, _ = h.Write([]byte(roomID))
+	_, _ = h.Write([]byte(key))
 	return colors[h.Sum32()%uint32(len(colors))]
 }
 
@@ -66,11 +74,16 @@ func avatarColors(roomID id.RoomID, dim bool) (text, tile tcell.Color) {
 	if dim {
 		text = ColorStatusText
 	}
+	return text, tileTint(text)
+}
+
+// tileTint is the dark tint of a colour behind letters in it.
+func tileTint(color tcell.Color) tcell.Color {
 	back := ColorBackground
 	if !back.Valid() {
 		back = tcell.NewHexColor(0x0b0e13) // the terminal's own, which we can't know: assume a dark one
 	}
-	return text, mixColor(back, text, avatarTint)
+	return mixColor(back, color, avatarTint)
 }
 
 // drawAvatar draws a chat's tile at x, y: its photo if those are on and it has one, else its initials in the chat's
@@ -81,19 +94,35 @@ func drawAvatar(screen mauview.Screen, matrix *client.Client, prefs *config.User
 	if selected {
 		row, behind = ColorBarBackground, ColorBarBackground
 	}
-	protocol := prefs.ImageProtocol
 	if drawAvatarPhoto(screen, matrix, prefs, x, y, avatarWidth, avatarHeight, room.Avatar, row, dim) {
 		return
 	}
 	text, tile := avatarColors(room.RoomID, dim)
-	letters := initials(room.Name)
-	if drawAvatarImage(screen, protocol, x, y, letters, tile, text, row) {
+	drawInitials(screen, prefs, x, y, room.Name, text, tile, row, behind)
+}
+
+// drawTile is a sender's tile in a group: their photo, else their initials in the colour of their name.
+func drawTile(screen mauview.Screen, matrix *client.Client, prefs *config.UserPreferences, x, y int, photo id.ContentURI, name string, color, row, behind tcell.Color) {
+	if !drawAvatarPhoto(screen, matrix, prefs, x, y, avatarWidth, avatarHeight, photo, row, false) {
+		drawInitials(screen, prefs, x, y, name, color, tileTint(color), row, behind)
+	}
+}
+
+// drawInitials draws a tile with a name's initials. behind is the colour of the gap under it where the terminal shows
+// no images; ColorDefault leaves none.
+func drawInitials(screen mauview.Screen, prefs *config.UserPreferences, x, y int, name string, text, tile, row, behind tcell.Color) {
+	letters := initials(name)
+	if drawAvatarImage(screen, prefs.ImageProtocol, x, y, letters, tile, text, row) {
 		return
 	}
 	style := tcell.StyleDefault.Background(tile).Foreground(text).Bold(true)
 	widget.WriteLinePadded(screen, mauview.AlignLeft, "", x, y, avatarWidth, style)
 	width := runewidth.StringWidth(letters)
 	widget.WriteLine(screen, mauview.AlignLeft, letters, x+(avatarWidth-width)/2, y, width, style)
+	if behind == tcell.ColorDefault {
+		widget.WriteLinePadded(screen, mauview.AlignLeft, "", x, y+1, avatarWidth, style)
+		return
+	}
 	for col := range avatarWidth {
 		screen.SetContent(x+col, y+1, '▁', nil, style.Foreground(behind).Bold(false))
 	}

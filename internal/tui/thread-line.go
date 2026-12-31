@@ -80,7 +80,8 @@ func foldThreads(timeline []*database.Event, own id.UserID, show func(*database.
 			t.fresh++
 		}
 		if !slices.ContainsFunc(t.faces, func(f threadFace) bool { return f.sender == evt.Sender }) {
-			t.faces = append(t.faces, threadFace{evt.Sender, msg.GetRawSenderName(), msg.SenderColor()})
+			name, color := flatName(msg)
+			t.faces = append(t.faces, threadFace{evt.Sender, name, color})
 		}
 	}
 	lines = map[id.EventID]*threadLine{}

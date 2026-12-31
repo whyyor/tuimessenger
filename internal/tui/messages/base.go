@@ -76,6 +76,7 @@ type UIMessage struct {
 	DefaultSenderColor tcell.Color
 	IsService          bool
 	IsSelected         bool
+	RowHighlight       bool // whoever draws it highlights the whole row when it's selected
 	ReplyTo            *UIMessage
 	IsReplyBubble      bool
 	// ReplyRoomName names the chat a quoted message is from when it isn't this one.
@@ -309,7 +310,7 @@ func (msg *UIMessage) Draw(screen mauview.Screen) {
 	proxyScreen := msg.DrawReply(screen)
 	msg.Renderer.Draw(proxyScreen, msg)
 	msg.DrawReactions(proxyScreen)
-	if msg.IsSelected {
+	if msg.IsSelected && !msg.RowHighlight {
 		w, h := screen.Size()
 		for x := 0; x < w; x++ {
 			for y := 0; y < h; y++ {

@@ -85,6 +85,8 @@ type MessageView struct {
 	// been read when it was opened.
 	thread   id.EventID
 	newSince time.Time
+	// flat is set for groups and channels (see flat.go), as of the last layout.
+	flat bool
 	// threads are the lines under messages with replies, by event; rules are the labelled lines ("4 replies", "new").
 	threads map[id.EventID]*threadLine
 	rules   map[*messages.UIMessage]rule
@@ -735,6 +737,9 @@ func (view *MessageView) visibleReaders(msg *messages.UIMessage) []id.UserID {
 }
 
 func (view *MessageView) isDM() bool {
+	if kind, known := view.parent.Room.BridgeRoomType(); known {
+		return kind == "dm"
+	}
 	meta := view.parent.Room.Meta.Current()
 	return meta != nil && meta.LazyLoadSummary != nil && len(meta.LazyLoadSummary.Heroes) == 1
 }
@@ -785,6 +790,7 @@ func (view *MessageView) update(width int) {
 		}
 		clear(layouts)
 		isDM = view.isDM()
+		view.flat = view.isFlat()
 	}
 	var runPrev *messages.UIMessage
 	bubbleMsgs := view.bubbleMsgs[:0]

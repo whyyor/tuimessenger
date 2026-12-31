@@ -3,6 +3,9 @@ package store
 import (
 	"strings"
 
+	"github.com/tidwall/gjson"
+	"maunium.net/go/mautrix/event"
+
 	"github.com/whyyor/tuimessenger/internal/hicli/database"
 )
 
@@ -32,4 +35,17 @@ func bridgeIDFromMeta(meta *database.Room) string {
 		}
 	}
 	return ""
+}
+
+// BridgeRoomType is what the bridge says a chat is: "dm", "group_dm", or "" for a group or channel. known is false
+// until the chat's state has loaded, and in chats that aren't bridged.
+func (rs *RoomStore) BridgeRoomType() (kind string, known bool) {
+	rs.lock.RLock()
+	defer rs.lock.RUnlock()
+	for _, rowID := range rs.state[event.StateBridge] {
+		if evt := rs.eventsByRowID[rowID]; evt != nil {
+			return gjson.GetBytes(evt.Content, `com\.beeper\.room_type\.v2`).Str, true
+		}
+	}
+	return "", false
 }

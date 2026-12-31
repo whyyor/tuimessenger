@@ -34,6 +34,9 @@ type bubbleLayout struct {
 	x       int // content column
 	barX    int
 	rows    int
+	flat    bool // a group's row (see flat.go): time is next to the name, metaX is where the small print starts
+	time    string
+	metaX   int
 	thread  *threadLine // the row under a message with replies
 }
 
@@ -107,6 +110,13 @@ func (view *MessageView) layoutBubbleMeta(msg *messages.UIMessage, width int, is
 		lay.rows = msg.Height()
 		return lay
 	}
+	if view.flat {
+		lay = view.layoutFlat(msg, width, prev, afterService)
+		if lay.thread = view.threads[msg.ID]; lay.thread != nil {
+			lay.rows++
+		}
+		return lay
+	}
 	maxInner := bubbleInnerMax(width)
 	msg.CalculateBuffer(prefs, maxInner)
 	content, last := msg.Measure(maxInner)
@@ -168,6 +178,10 @@ func (view *MessageView) drawBubble(screen mauview.Screen, msg *messages.UIMessa
 		}
 		return top, top + lay.rows - 1
 	}
+	if lay.flat {
+		return view.drawFlat(screen, msg, lay, top, width)
+	}
+	msg.RowHighlight = false
 	row := top + boolInt(lay.gap)
 	if lay.name {
 		widget.WriteLine(screen, mauview.AlignLeft, msg.GetSenderName(), 1, row, width-1,

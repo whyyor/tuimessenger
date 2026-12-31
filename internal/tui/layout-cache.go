@@ -15,6 +15,7 @@ type layoutKey struct {
 	width        int
 	gen          int // the message's wrap generation: changes when its text or image is wrapped again
 	isDM         bool
+	flat         bool
 	afterService bool
 	panels       bool
 	selected     bool
@@ -47,7 +48,7 @@ func (view *MessageView) layoutBubbleCached(msg *messages.UIMessage, width int, 
 		return view.layoutBubble(msg, width, isDM, prev, afterService)
 	}
 	msg.IsSelected = view.selected != 0 && msg.RowID == view.selected
-	msg.CalculateBuffer(view.config.Preferences, bubbleInnerMax(width)) // cheap when the width is unchanged
+	msg.CalculateBuffer(view.config.Preferences, view.innerMax(width)) // cheap when the width is unchanged
 	c := view.layoutCache[msg]
 	if c == nil {
 		if view.layoutCache == nil {
@@ -57,7 +58,7 @@ func (view *MessageView) layoutBubbleCached(msg *messages.UIMessage, width int, 
 		view.layoutCache[msg] = c
 	}
 	key := layoutKey{
-		width: width, gen: msg.BufferGen(), isDM: isDM, afterService: afterService, panels: view.panels(),
+		width: width, gen: msg.BufferGen(), isDM: isDM, flat: view.flat, afterService: afterService, panels: view.panels(),
 		selected: msg.IsSelected, prev: prev, meta: view.metaCached(&c.meta, msg, now),
 		reactions: messages.FormatReactions(msg.Event.Reactions), thread: view.threads[msg.ID],
 	}
