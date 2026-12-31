@@ -228,7 +228,7 @@ func (view *MainView) sidebarItems() []*paletteItem {
 	if compact {
 		return items // the rest only shows in the detailed list
 	}
-	avatars := cmp.Or(prefs.Avatars, "initials")
+	avatars := cmp.Or(prefs.Avatars, "photos")
 	nextAvatars := map[string]string{"initials": "photos", "photos": "off", "off": "initials"}[avatars]
 	return append(items,
 		cmd("Avatars: "+avatars+" → "+nextAvatars, "", set("avatars", func() {

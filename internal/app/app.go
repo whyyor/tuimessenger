@@ -57,6 +57,9 @@ type App struct {
 	mediaCache *media.Cache
 	downloads  singleflight.Group // one download per file, even if it's opened twice at once
 
+	refetches   singleflight.Group // lost profile photos being fetched again
+	refetchLock sync.Mutex
+
 	roomLock    sync.Mutex
 	roomBridges map[id.RoomID]*bridgev2.Bridge // which network each room belongs to, learnt on first use
 

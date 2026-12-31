@@ -334,11 +334,11 @@
       "description": "Preferences; they win over the ones Ctrl+p saves.",
       "properties": {
         "avatars": {
-          "default": "initials",
-          "description": "Avatars in the detailed chat list and Ctrl+k: initials (on a tinted square in the chat list), photos (profile photos in the chat list, where the terminal shows images; initials for chats without one) or off.",
+          "default": "photos",
+          "description": "Avatars in the detailed chat list and Ctrl+k: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off.",
           "enum": [
-            "initials",
             "photos",
+            "initials",
             "off"
           ],
           "type": "string"

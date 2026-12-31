@@ -82,8 +82,7 @@ func drawAvatar(screen mauview.Screen, matrix *client.Client, prefs *config.User
 		row, behind = ColorBarBackground, ColorBarBackground
 	}
 	protocol := prefs.ImageProtocol
-	photos := prefs.Avatars == "photos" && !prefs.DisableImages && !prefs.DisableDownloads
-	if photos && drawAvatarPhoto(screen, matrix, protocol, x, y, room.Avatar, row, dim) {
+	if drawAvatarPhoto(screen, matrix, prefs, x, y, avatarWidth, avatarHeight, room.Avatar, row, dim) {
 		return
 	}
 	text, tile := avatarColors(room.RoomID, dim)

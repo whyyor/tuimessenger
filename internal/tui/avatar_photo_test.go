@@ -75,20 +75,30 @@ func TestAvatarPhoto(t *testing.T) {
 		drawSidebar(t, main, 38, 4)
 		return keys[len(keys)-1]
 	}
+	main.config.Preferences.Avatars = "initials"
 	if got := last(); !strings.HasPrefix(got, "avatar:MA") {
-		t.Errorf("initials are the default: %s", got)
+		t.Errorf("initials when chosen: %s", got)
 	}
 	time.Sleep(20 * time.Millisecond)
 	if fetched.Load() != 0 {
 		t.Error("photos are only loaded when they're on")
 	}
-	main.config.Preferences.Avatars = "photos"
+	main.config.Preferences.Avatars = ""
 	if got := last(); !strings.HasPrefix(got, "avatar:MA") {
 		t.Errorf("initials while it loads: %s", got)
 	}
 	waitLoads(t, loads, 1)
 	if got := last(); !strings.HasPrefix(got, "photo:mxc://x/maya") {
 		t.Errorf("then the photo: %s", got)
+	}
+	main.config.LoadKeybindings()
+	main.openSwitcher()
+	drawSwitcher := func() string {
+		drawSwitcherAt(main.modal.(*FuzzySearchModal), 60, 20)
+		return keys[len(keys)-1]
+	}
+	if got := drawSwitcher(); !strings.HasPrefix(got, "photo:mxc://x/maya:false:2x1:") {
+		t.Errorf("Ctrl+k has the photo in one row: %s", got)
 	}
 	for _, off := range []*bool{&main.config.Preferences.DisableImages, &main.config.Preferences.DisableDownloads} {
 		*off = true
@@ -158,7 +168,7 @@ func TestPhotoPNG(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := func(dim bool, x, y int) (r, g, b, a uint32) {
-		img, err := png.Decode(bytes.NewReader(photoPNG(photo, dim, 20, 40)))
+		img, err := png.Decode(bytes.NewReader(photoPNG(photo, dim, avatarWidth, avatarHeight, 20, 40)))
 		if err != nil {
 			t.Fatal(err)
 		}

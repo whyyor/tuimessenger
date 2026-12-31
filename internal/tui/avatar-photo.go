@@ -19,6 +19,7 @@ import (
 
 	"github.com/whyyor/tuimessenger/internal/rpc"
 	"github.com/whyyor/tuimessenger/internal/rpc/client"
+	"github.com/whyyor/tuimessenger/internal/tui/config"
 	"github.com/whyyor/tuimessenger/internal/tui/debug"
 	"github.com/whyyor/tuimessenger/internal/tui/messages"
 )
@@ -128,9 +129,11 @@ func shrinkPhoto(data []byte) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
-// drawAvatarPhoto draws a chat's profile photo in place of its tile. False when there's none (yet).
-func drawAvatarPhoto(screen mauview.Screen, matrix *client.Client, protocol string, x, y int, uri id.ContentURI, behind tcell.Color, dim bool) bool {
-	if uri.IsEmpty() || !imagesUsable(protocol) {
+// drawAvatarPhoto draws a chat's profile photo over cols×rows cells, in place of its initials. False when there's none
+// (yet), when photos are off, or in a terminal that can't show images.
+func drawAvatarPhoto(screen mauview.Screen, matrix *client.Client, prefs *config.UserPreferences, x, y, cols, rows int, uri id.ContentURI, behind tcell.Color, dim bool) bool {
+	on := prefs.Avatars == "" || prefs.Avatars == "photos"
+	if !on || prefs.DisableImages || prefs.DisableDownloads || uri.IsEmpty() || !imagesUsable(prefs.ImageProtocol) {
 		return false
 	}
 	photo := avatarPhotos.get(matrix, uri, time.Now())
@@ -138,19 +141,19 @@ func drawAvatarPhoto(screen mauview.Screen, matrix *client.Client, protocol stri
 		return false
 	}
 	cellW, cellH := messages.CellSize()
-	key := fmt.Sprintf("photo:%s:%t:%dx%d", uri, dim, cellW, cellH)
-	return drawCellImage(screen, protocol, key, x, y, avatarWidth, avatarHeight, behind, func() []byte {
-		return photoPNG(photo, dim, cellW, cellH)
+	key := fmt.Sprintf("photo:%s:%t:%dx%d:%dx%d", uri, dim, cols, rows, cellW, cellH)
+	return drawCellImage(screen, prefs.ImageProtocol, key, x, y, cols, rows, behind, func() []byte {
+		return photoPNG(photo, dim, cols, rows, cellW, cellH)
 	})
 }
 
 // photoPNG is a photo cut to a tile, with the tile's gap above and below; grey for a logged-out network.
-func photoPNG(photo []byte, dim bool, cellW, cellH int) []byte {
+func photoPNG(photo []byte, dim bool, cols, rows, cellW, cellH int) []byte {
 	src, err := jpeg.Decode(bytes.NewReader(photo))
 	if err != nil {
 		return nil
 	}
-	canvas, tile := avatarCanvas(cellW, cellH)
+	canvas, tile := avatarCanvas(cols, rows, cellW, cellH)
 	fitted := imaging.Fill(src, tile.Dx(), tile.Dy(), imaging.Center, imaging.Lanczos)
 	if dim {
 		fitted = imaging.AdjustBrightness(imaging.Grayscale(fitted), -30)

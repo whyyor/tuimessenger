@@ -52,8 +52,8 @@ type UserPreferences struct {
 	SidebarStyle string `yaml:"sidebar_style" enum:"detailed,compact" default:"detailed" doc:"How the chat list and Ctrl+k look: detailed (avatars, times and unread counts, and last messages in the chat list) or compact (network, name and unread count only)."`
 	// SidebarWidth: 0 is the style's own width.
 	SidebarWidth int `yaml:"sidebar_width" min:"20" max:"80" default:"38" doc:"The chat list's width in columns (unset: 38, or 25 when compact). At most half the window."`
-	// Avatars: "" is initials.
-	Avatars              string `yaml:"avatars" enum:"initials,photos,off" default:"initials" doc:"Avatars in the detailed chat list and Ctrl+k: initials (on a tinted square in the chat list), photos (profile photos in the chat list, where the terminal shows images; initials for chats without one) or off."`
+	// Avatars: "" is photos.
+	Avatars              string `yaml:"avatars" enum:"photos,initials,off" default:"photos" doc:"Avatars in the detailed chat list and Ctrl+k: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off."`
 	MessagePreviews      bool   `yaml:"message_previews" default:"true" doc:"Show each chat's last message in the detailed chat list."`
 	HideAliases          bool   `yaml:"hide_aliases" doc:"Keep your chat aliases out of lists and headers; they still match when searching."`
 	HideTimestamp        bool   `yaml:"hide_timestamp" doc:"Hide message times in the classic layout."`

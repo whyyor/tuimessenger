@@ -349,7 +349,7 @@ func (fs *FuzzySearchModal) iconColumn() int {
 	return 5
 }
 
-// drawDetailed draws one chat on row y: initials in the colour of its avatar in the sidebar, network, name, unread
+// drawDetailed draws one chat on row y: photo, or initials in the colour of its avatar in the sidebar, network, name, unread
 // count and time.
 func (fr *fuzzyResultsView) drawDetailed(screen mauview.Screen, y, width int, entry *store.RoomListEntry, selected bool, now time.Time, timeWidth int) {
 	fs := fr.parent
@@ -369,7 +369,11 @@ func (fr *fuzzyResultsView) drawDetailed(screen mauview.Screen, y, width int, en
 		name, iconColor = dim, ColorStatusText
 	}
 	x := fs.iconColumn()
-	if prefs.Avatars != "off" {
+	behind := tcell.ColorDefault
+	if selected {
+		behind = ColorBarBackground
+	}
+	if prefs.Avatars != "off" && !drawAvatarPhoto(screen, fs.parent.matrix, prefs, 2, y, 2, 1, entry.Avatar, behind, loggedOut) {
 		color, _ := avatarColors(entry.RoomID, loggedOut)
 		widget.WriteLine(screen, mauview.AlignLeft, initials(entry.Name), 2, y, 2, row.Foreground(color).Bold(true))
 	}
