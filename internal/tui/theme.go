@@ -30,7 +30,7 @@ var (
 	// ColorComposerBar is the accent line beside the message composer,
 	// Ghostty's Monokai Remastered purple.
 	ColorComposerBar = tcell.NewHexColor(0xa8a9eb)
-	// ColorPane is the background of the panels (chat list, member list,
+	// ColorPane is the background of the detailed chat list and the panels (chat list, member list,
 	// composer); the chat and the gaps between panels keep the screen's.
 	ColorPane = tcell.NewHexColor(0x16161d)
 	// ColorMessage and ColorOwnMessage are the cards behind others' messages

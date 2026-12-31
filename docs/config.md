@@ -244,7 +244,7 @@ The defaults are the `tuimessenger` theme's. A colour marked *follows* takes the
 | `sidebar_selection` | `#f92672` | The selected chat in the sidebar. |
 | `sidebar_selection_text` | `#fff1f3` | Text of the selected chat. |
 | `panel` | `#0e0e13` | Background of Ctrl+k, Ctrl+p and other popups. |
-| `pane_background` | `#16161d` | Background of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text). |
+| `pane_background` | `#16161d` | Background of the detailed chat list and of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text). |
 | `message_background` | `#22222c` | Background of others' messages (other themes: a step further toward text). |
 | `own_message_background` | `#2b2a3f` | Background of your messages (other themes: a step from background toward accent). |
 | `selection_bar` | `#1f1f28` | The selected row in Ctrl+k and Ctrl+p. |

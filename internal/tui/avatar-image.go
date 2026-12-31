@@ -2,6 +2,7 @@ package tui
 
 import (
 	"bytes"
+	_ "embed"
 	"fmt"
 	"image"
 	"image/color"
@@ -12,7 +13,6 @@ import (
 	"github.com/gdamore/tcell/v2"
 	"go.mau.fi/mauview"
 	"golang.org/x/image/font"
-	"golang.org/x/image/font/gofont/gobold"
 	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/font/sfnt"
 	"golang.org/x/image/math/fixed"
@@ -23,8 +23,14 @@ import (
 // Swapped in tests.
 var drawCellImage = messages.DrawCellImage
 
+// avatarTTF is JetBrains Mono Bold, the default font of Ghostty: a picture can't use the terminal's own font. Only
+// capital letters and #, see THIRD_PARTY_NOTICES.md.
+//
+//go:embed fonts/avatar.ttf
+var avatarTTF []byte
+
 var avatarFont = sync.OnceValue(func() *sfnt.Font {
-	f, err := opentype.Parse(gobold.TTF)
+	f, err := opentype.Parse(avatarTTF)
 	if err != nil {
 		return nil
 	}
@@ -63,7 +69,8 @@ func avatarPNG(letters string, tile, text tcell.Color, cellW, cellH int) []byte 
 	for cellW < 16 {
 		cellW, cellH = cellW*2, cellH*2 // keeps the letters sharp where the terminal scales the picture up
 	}
-	face, err := opentype.NewFace(avatarFont(), &opentype.FaceOptions{Size: 1.6 * float64(cellW), DPI: 72})
+	// A letter is 0.6 of the size wide: one cell, like the terminal's own text.
+	face, err := opentype.NewFace(avatarFont(), &opentype.FaceOptions{Size: float64(cellW) / 0.6, DPI: 72})
 	if err != nil {
 		return nil
 	}

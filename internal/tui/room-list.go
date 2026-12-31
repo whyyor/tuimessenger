@@ -306,7 +306,11 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 		}
 		drawPanelTitle(screen, 1, 0, w-2, title, ColorStatusText)
 		screen = &mauview.ProxyScreen{Parent: screen, OffsetY: 1, Width: max(w-1, 0), Height: max(h-1, 0)}
-	} else if profile != "" {
+	} else if list.detailed() {
+		w, h := screen.Size()
+		paintBackground(screen, 0, 0, w, h, ColorPane) // sets the list apart from the chat
+	}
+	if !list.panels() && profile != "" {
 		// The active profile on its own row, so a filtered list never looks like missing chats.
 		w, h := screen.Size()
 		widget.WriteLine(screen, mauview.AlignLeft, profileIcon+" "+profile, 1, 0, max(w-1, 0),

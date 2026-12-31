@@ -82,7 +82,7 @@
         },
         "pane_background": {
           "default": "#16161d",
-          "description": "Background of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text).",
+          "description": "Background of the detailed chat list and of the panels (enable_panels): chat list, member list, message box (other themes: a step from background toward text).",
           "pattern": "^(#[0-9a-fA-F]{6}|[a-z]+)$",
           "type": "string"
         },
