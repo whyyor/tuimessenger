@@ -57,10 +57,9 @@ func avatarColor(roomID id.RoomID) tcell.Color {
 // avatarTint is how much of the chat's colour is in its tile, in percent; the rest is the background.
 const avatarTint = 26
 
-// drawAvatar draws a chat's tile at x, y: its initials in the chat's colour on a dark tint of it. They're in the
-// middle where the terminal shows images, else text on the first row.
-func drawAvatar(screen mauview.Screen, protocol string, x, y int, roomID id.RoomID, name string, dim bool) {
-	text := avatarColor(roomID)
+// avatarColors are a chat's letter colour and the dark tint of it behind them.
+func avatarColors(roomID id.RoomID, dim bool) (text, tile tcell.Color) {
+	text = avatarColor(roomID)
 	if dim {
 		text = ColorStatusText
 	}
@@ -68,15 +67,27 @@ func drawAvatar(screen mauview.Screen, protocol string, x, y int, roomID id.Room
 	if !back.Valid() {
 		back = tcell.NewHexColor(0x0b0e13) // the terminal's own, which we can't know: assume a dark one
 	}
-	tile := mixColor(back, text, avatarTint)
+	return text, mixColor(back, text, avatarTint)
+}
+
+// drawAvatar draws a chat's tile at x, y: its initials in the chat's colour. Where the terminal shows images they're
+// in the middle and the tile is a little lower than its two rows, which leaves a gap to the next chat's; else they're
+// text on the first row, and a hairline is the gap.
+func drawAvatar(screen mauview.Screen, protocol string, x, y int, roomID id.RoomID, name string, selected, dim bool) {
+	text, tile := avatarColors(roomID, dim)
 	letters := initials(name)
-	if drawAvatarImage(screen, protocol, x, y, letters, tile, text) {
+	row, behind := tcell.ColorDefault, ColorPane
+	if selected {
+		row, behind = ColorBarBackground, ColorBarBackground
+	}
+	if drawAvatarImage(screen, protocol, x, y, letters, tile, text, row) {
 		return
 	}
 	style := tcell.StyleDefault.Background(tile).Foreground(text).Bold(true)
-	for row := range avatarHeight {
-		widget.WriteLinePadded(screen, mauview.AlignLeft, "", x, y+row, avatarWidth, style)
-	}
+	widget.WriteLinePadded(screen, mauview.AlignLeft, "", x, y, avatarWidth, style)
 	width := runewidth.StringWidth(letters)
 	widget.WriteLine(screen, mauview.AlignLeft, letters, x+(avatarWidth-width)/2, y, width, style)
+	for col := range avatarWidth {
+		screen.SetContent(x+col, y+1, '▁', nil, style.Foreground(behind).Bold(false))
+	}
 }

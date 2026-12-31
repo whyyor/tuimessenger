@@ -56,7 +56,7 @@ type FuzzySearchModal struct {
 	everything bool
 	frame      *panelFrame
 
-	// detailed draws chats with avatars and messages, like the sidebar; muted is for those rows. Both are as when this opened.
+	// detailed draws chats with initials, count and time; muted is for those rows. Both are as when this opened.
 	detailed bool
 	muted    map[id.RoomID]bool
 
@@ -65,22 +65,22 @@ type FuzzySearchModal struct {
 	wantW, wantH int
 }
 
-// openSwitcher shows Ctrl+k, taller when chats take two lines: five of them fit, or thirteen one-line ones.
+// openSwitcher shows Ctrl+k.
 func (view *MainView) openSwitcher() {
 	width, height := 60, 18
 	if view.roomList.detailed() {
-		width, height = 52, 5*detailedRowHeight+4 // the selection's last half row, title, prompt and padding
+		width, height = 44, 13 // nine chats
 	}
 	view.ShowModal(NewFuzzySearchModal(view, width, height))
 }
 
 func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearchModal {
 	fs := &FuzzySearchModal{parent: mainView, detailed: mainView.roomList.detailed(), muted: mainView.roomList.mutedSet()}
-	promptText, promptWidth, gap := searchPrompt, runewidth.StringWidth(searchPrompt), 1
+	promptText, promptWidth, topGap := searchPrompt, runewidth.StringWidth(searchPrompt), 1
 	if fs.detailed {
-		promptText = " " + searchPrompt // under the avatars, and typing under the names
-		promptWidth = max(chatTextColumn(&mainView.config.Preferences), promptWidth+1)
-		gap = 0 // chats bring their own empty rows
+		promptText = " " + searchPrompt // under the initials, and typing under the names
+		promptWidth = fs.iconColumn() + 2
+		topGap = 0
 	}
 	fs.loadRooms()
 
@@ -104,9 +104,9 @@ func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearch
 		AddProportionalComponent(fs.search, 1)
 	flex := mauview.NewFlex().
 		SetDirection(mauview.FlexRow).
-		AddFixedComponent(spacer{}, gap).
+		AddFixedComponent(spacer{}, topGap).
 		AddProportionalComponent(fs.results, 1).
-		AddFixedComponent(spacer{}, gap).
+		AddFixedComponent(spacer{}, 1).
 		AddFixedComponent(inputRow, 1)
 
 	// A solid borderless panel with a centred pill title; the borderless box
@@ -280,10 +280,6 @@ type fuzzyResultsView struct {
 func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 	fs := fr.parent
 	width, height := screen.Size()
-	if fs.detailed {
-		fr.drawDetailed(screen, width, height)
-		return
-	}
 	// Keep the selection in view.
 	if fs.selected < fs.scrollOffset {
 		fs.scrollOffset = fs.selected
@@ -291,6 +287,13 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 		fs.scrollOffset = fs.selected - height + 1
 	}
 	accentStyle := tcell.StyleDefault.Foreground(ColorTitlePill)
+	now, timeWidth := time.Now(), 0
+	if fs.detailed {
+		for _, match := range fs.matches[min(fs.scrollOffset, len(fs.matches)):min(fs.scrollOffset+height, len(fs.matches))] {
+			when := listTime(fs.roomList[match.OriginalIndex].SortingTimestamp, fs.parent.config.Preferences.TimestampStyle, now)
+			timeWidth = max(timeWidth, runewidth.StringWidth(when)) // one column for all of them keeps the counts in line
+		}
+	}
 	for visRow := 0; visRow < height; visRow++ {
 		i := fs.scrollOffset + visRow
 		// Best match at the bottom, right above the prompt.
@@ -299,6 +302,10 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 			break
 		}
 		entry := fs.roomList[fs.matches[i].OriginalIndex]
+		if fs.detailed {
+			fr.drawDetailed(screen, y, width, entry, i == fs.selected, now, timeWidth)
+			continue
+		}
 		// One grid for the whole switcher: ▌ and › in column 0, icons, the
 		// count and typed text in 2, names in 4. The panel pads the edges.
 		rowStyle := tcell.StyleDefault
@@ -335,25 +342,50 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 	}
 }
 
-// drawDetailed draws the matches like the sidebar's chats, growing up from the prompt.
-func (fr *fuzzyResultsView) drawDetailed(screen mauview.Screen, width, height int) {
+// iconColumn is where the network icons start in the detailed look: after the initials, unless avatars are off.
+func (fs *FuzzySearchModal) iconColumn() int {
+	if fs.parent.config.Preferences.Avatars == "off" {
+		return 2
+	}
+	return 5
+}
+
+// drawDetailed draws one chat on row y: initials in the colour of its avatar in the sidebar, network, name, unread
+// count and time.
+func (fr *fuzzyResultsView) drawDetailed(screen mauview.Screen, y, width int, entry *store.RoomListEntry, selected bool, now time.Time, timeWidth int) {
 	fs := fr.parent
-	shown := detailedVisible(height)
-	if fs.selected < fs.scrollOffset {
-		fs.scrollOffset = fs.selected
-	} else if fs.selected >= fs.scrollOffset+shown {
-		fs.scrollOffset = fs.selected - shown + 1
+	prefs := &fs.parent.config.Preferences
+	loggedOut, muted := networkLoggedOut(entry.Bridge), fs.muted[entry.RoomID]
+	row := tcell.StyleDefault
+	if selected {
+		row = row.Background(ColorBarBackground)
+		widget.WriteLinePadded(screen, mauview.AlignLeft, "", 0, y, width, row)
+		screen.SetContent(0, y, '▌', nil, row.Foreground(ColorTitlePill))
 	}
-	now := time.Now()
-	for i := fs.scrollOffset; i < min(fs.scrollOffset+shown, len(fs.matches)); i++ {
-		entry := fs.roomList[fs.matches[i].OriginalIndex]
-		// Best match at the bottom, right above the prompt.
-		y := height - 1 - (i-fs.scrollOffset+1)*detailedRowHeight
-		fs.parent.roomList.drawDetailed(screen, y, entry, chatRow{
-			width: width, selected: i == fs.selected, marker: ColorTitlePill, muted: fs.muted[entry.RoomID],
-			draft: drafts.has(entry.RoomID), now: now,
-		})
+	dim := row.Foreground(ColorStatusText)
+	unread := (entry.MarkedUnread || !entry.UnreadCounts.IsZero()) && !muted
+	name := row.Bold(unread || selected)
+	icon, iconColor := BridgeIconColor(entry.Bridge)
+	if loggedOut {
+		name, iconColor = dim, ColorStatusText
 	}
+	x := fs.iconColumn()
+	if prefs.Avatars != "off" {
+		color, _ := avatarColors(entry.RoomID, loggedOut)
+		widget.WriteLine(screen, mauview.AlignLeft, initials(entry.Name), 2, y, 2, row.Foreground(color).Bold(true))
+	}
+	widget.WriteLine(screen, mauview.AlignLeft, icon, x, y, 2, row.Foreground(iconColor))
+	x += 2
+
+	end := width - 1
+	if when := listTime(entry.SortingTimestamp, prefs.TimestampStyle, now); when != "" {
+		writeRight(screen, when, end, y, dim)
+	}
+	if timeWidth > 0 {
+		end -= timeWidth + 1
+	}
+	end = drawCounts(screen, entry, end, y, row, muted, drafts.has(entry.RoomID))
+	writeNameAlias(screen, x, y, max(end-x, 0), entry.Name, fs.parent.showAlias(entry.RoomID), name, aliasDim(row))
 }
 
 // searchPrompt puts the magnifier in column 1 and typing in column 4,

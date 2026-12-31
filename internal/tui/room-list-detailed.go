@@ -20,55 +20,35 @@ func (list *RoomList) detailed() bool {
 	return list.parent != nil && list.parent.config != nil && list.parent.config.Preferences.SidebarStyle != "compact"
 }
 
-// detailedRowHeight is an empty row, then the two rows of avatar and text.
-const detailedRowHeight = 1 + avatarHeight
-
 // rowHeight is how many screen rows one chat takes.
 func (list *RoomList) rowHeight() int {
 	if list.detailed() {
-		return detailedRowHeight
+		return avatarHeight
 	}
 	return 1
 }
 
 // visible is how many whole chats fit on screen.
 func (list *RoomList) visible() int {
-	if list.detailed() {
-		return detailedVisible(list.height)
-	}
-	return max(list.height, 1)
+	return max(list.height/list.rowHeight(), 1)
 }
 
-// detailedVisible is how many two-line chats fit in height rows, with half a row for the selection under the last.
-func detailedVisible(height int) int {
-	return max((height-1)/detailedRowHeight, 1)
-}
-
-// chatRow is how a two-line chat is drawn; the sidebar and Ctrl+k share it.
-type chatRow struct {
-	width    int
-	selected bool
-	marker   tcell.Color // the line beside the selection
-	muted    bool
-	draft    bool
-	now      time.Time
-}
-
-// drawDetailed draws one chat from row y: an empty row, then its avatar beside name and time, and network, last
-// message and unread count. Columns: the selection's line in 0, the avatar from 2, text after it, one empty at the
-// right. The selection also takes half of the empty rows above and below.
-func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.RoomListEntry, opts chatRow) {
+// drawDetailed draws one chat on rows y and y+1: its avatar beside name and time, then network, last message and
+// unread count. Columns: the selection's ▌ in 0, the avatar from 2, text after it, one empty at the right.
+func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.RoomListEntry, muted bool, now time.Time) {
 	prefs := &list.parent.config.Preferences
-	selected, muted := opts.selected, opts.muted
+	selected := room.RoomID == list.selected
 	loggedOut := networkLoggedOut(room.Bridge) // shown only by show_logged_out, or while open
 	unread := (room.MarkedUnread || !room.UnreadCounts.IsZero()) && !muted
 
 	row := tcell.StyleDefault
 	if selected {
 		row = row.Background(ColorBarBackground)
-		drawSelection(screen, y, opts.width, opts.marker)
+		for line := range avatarHeight {
+			widget.WriteLinePadded(screen, mauview.AlignLeft, "", 0, y+line, list.width, row)
+			screen.SetContent(0, y+line, '▌', nil, row.Foreground(ColorSelectionBackground))
+		}
 	}
-	y++
 	dim := row.Foreground(ColorStatusText)
 	name, preview := row.Bold(unread || selected), dim
 	if unread {
@@ -80,34 +60,17 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 
 	x := chatTextColumn(prefs)
 	if prefs.Avatars != "off" {
-		drawAvatar(screen, prefs.ImageProtocol, avatarColumn, y, room.RoomID, room.Name, loggedOut)
+		drawAvatar(screen, prefs.ImageProtocol, avatarColumn, y, room.RoomID, room.Name, selected, loggedOut)
 	}
-	right := opts.width - 1 // the text ends before this column
+	right := list.width - 1 // the text ends before this column
 
 	end := right
-	if when := listTime(room.SortingTimestamp, prefs.TimestampStyle, opts.now); when != "" {
+	if when := listTime(room.SortingTimestamp, prefs.TimestampStyle, now); when != "" {
 		end = writeRight(screen, when, end, y, dim)
 	}
 	writeNameAlias(screen, x, y, max(end-x, 0), room.Name, list.parent.showAlias(room.RoomID), name, aliasDim(row))
 
-	end = right
-	if count := unreadLabel(room); count != "" {
-		style := dim
-		if !muted && !loggedOut {
-			color := ColorUnreadBadge
-			if room.UnreadHighlights > 0 {
-				color = ColorUnreadHighlight
-			}
-			count, style = " "+count+" ", tcell.StyleDefault.Background(color).Foreground(textOn(color)).Bold(true)
-		}
-		end = writeRight(screen, count, end, y+1, style)
-	}
-	if muted {
-		end = writeRight(screen, mutedIcon, end, y+1, dim)
-	}
-	if opts.draft {
-		end = writeRight(screen, draftIcon, end, y+1, dim)
-	}
+	end = drawCounts(screen, room, right, y+1, row, muted, !selected && drafts.has(room.RoomID))
 	icon, iconColor := BridgeIconColor(room.Bridge)
 	if loggedOut {
 		iconColor = ColorStatusText
@@ -120,21 +83,28 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 	}
 }
 
-// drawSelection draws the selected chat's background from the lower half of row y to the upper half of the one after
-// the chat, and its line in the right half of column 0: touching the background, it needs no third colour in a cell.
-func drawSelection(screen mauview.Screen, y, width int, marker tcell.Color) {
-	line, half := tcell.StyleDefault.Foreground(marker), tcell.StyleDefault.Foreground(ColorBarBackground)
-	bottom := y + detailedRowHeight
-	for x := 1; x < width; x++ {
-		screen.SetContent(x, y, '▄', nil, half)
-		screen.SetContent(x, bottom, '▀', nil, half)
+// drawCounts writes a chat's unread count (a solid block; plain and grey when muted), bell and draft mark so that they
+// end before column end, and returns where what's left of them must end.
+func drawCounts(screen mauview.Screen, room *store.RoomListEntry, end, y int, row tcell.Style, muted, draft bool) int {
+	dim := row.Foreground(ColorStatusText)
+	if count := unreadLabel(room); count != "" {
+		style := dim
+		if !muted && !networkLoggedOut(room.Bridge) {
+			color := ColorUnreadBadge
+			if room.UnreadHighlights > 0 {
+				color = ColorUnreadHighlight
+			}
+			count, style = " "+count+" ", tcell.StyleDefault.Background(color).Foreground(textOn(color)).Bold(true)
+		}
+		end = writeRight(screen, count, end, y, style)
 	}
-	screen.SetContent(0, y, '▗', nil, line)
-	screen.SetContent(0, bottom, '▝', nil, line)
-	for row := y + 1; row < bottom; row++ {
-		screen.SetContent(0, row, '▐', nil, line)
-		widget.WriteLinePadded(screen, mauview.AlignLeft, "", 1, row, width-1, tcell.StyleDefault.Background(ColorBarBackground))
+	if muted {
+		end = writeRight(screen, mutedIcon, end, y, dim)
 	}
+	if draft {
+		end = writeRight(screen, draftIcon, end, y, dim)
+	}
+	return end
 }
 
 // softText lies between dim and normal text: an unread message, a little quieter than the name above it.
@@ -253,7 +223,7 @@ func (view *MainView) sidebarItems() []*paletteItem {
 		cmd("Avatars: "+avatars[off]+" → "+avatars[!off], "", set("avatars", func() {
 			prefs.Avatars = map[bool]string{true: "off"}[!off]
 		})).with("profile picture photo sidebar"),
-		cmd("Message previews in the chat list and Ctrl+k: "+onOff(prefs.MessagePreviews)+" → "+onOff(!prefs.MessagePreviews), "", set("message_previews", func() {
+		cmd("Message previews in the chat list: "+onOff(prefs.MessagePreviews)+" → "+onOff(!prefs.MessagePreviews), "", set("message_previews", func() {
 			prefs.MessagePreviews = !prefs.MessagePreviews
 		})).with("last message privacy hide"))
 }
