@@ -3,6 +3,7 @@ package notification
 import (
 	"encoding/base64"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 // toastHistory prints the notifications Windows holds for the app, each one's XML as base64 on a line.
@@ -62,6 +65,43 @@ func TestSendReachesWindows(t *testing.T) {
 	}
 	if _, err := os.Stat(ran); err == nil {
 		t.Error("a command in a message ran")
+	}
+}
+
+// Whatever thread asks, one and the same thread shows them all: Windows' setup goes away with the thread that made it.
+func TestToastsShareOneThread(t *testing.T) {
+	old := showToast
+	t.Cleanup(func() { showToast = old })
+	shownOn := map[uint32]bool{}
+	showToast = func(_, doc string) error {
+		shownOn[windows.GetCurrentThreadId()] = true
+		return errors.New(doc)
+	}
+	askedOn := map[uint32]bool{}
+	for i := range 5 {
+		doc := fmt.Sprint(i)
+		type result struct {
+			thread uint32
+			err    error
+		}
+		done := make(chan result)
+		go func() {
+			runtime.LockOSThread() // not unlocked: the thread ends with this goroutine
+			done <- result{windows.GetCurrentThreadId(), pushToast("test", doc)}
+		}()
+		r := <-done
+		askedOn[r.thread] = true
+		if r.err == nil || r.err.Error() != doc {
+			t.Errorf("notification %d got another's result: %v", i, r.err)
+		}
+	}
+	if len(shownOn) != 1 {
+		t.Errorf("shown from %d threads", len(shownOn))
+	}
+	for thread := range shownOn {
+		if askedOn[thread] {
+			t.Error("shown on a caller's thread")
+		}
 	}
 }
 
