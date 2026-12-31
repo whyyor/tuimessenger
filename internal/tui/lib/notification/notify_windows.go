@@ -17,6 +17,9 @@
 package notification
 
 import (
+	"runtime"
+	"sync"
+
 	"git.sr.ht/~jackmordaunt/go-toast/v2/wintoast"
 )
 
@@ -31,8 +34,37 @@ func Send(title, text string, critical, sound bool) error {
 	return pushToast(appID, toastXML(title, text, critical, sound))
 }
 
-// pushToast is swapped in tests. No PowerShell fallback, see Send.
-var pushToast = func(appID, doc string) error {
+// toastRequest is a notification for toastWorker to show; the result goes to done.
+type toastRequest struct {
+	appID, doc string
+	done       chan error
+}
+
+// toastRequests starts toastWorker on first use.
+var toastRequests = sync.OnceValue(func() chan<- toastRequest {
+	requests := make(chan toastRequest)
+	go toastWorker(requests)
+	return requests
+})
+
+// toastWorker shows every notification from one thread that never ends. wintoast sets up the Windows Runtime once, on
+// the first thread that uses it, and Windows takes that down again when the thread ends: a notification sent then
+// could crash the app.
+func toastWorker(requests <-chan toastRequest) {
+	runtime.LockOSThread()
+	for req := range requests {
+		req.done <- showToast(req.appID, req.doc)
+	}
+}
+
+func pushToast(appID, doc string) error {
+	done := make(chan error, 1)
+	toastRequests() <- toastRequest{appID, doc, done}
+	return <-done
+}
+
+// showToast is swapped in tests. No PowerShell fallback, see Send.
+var showToast = func(appID, doc string) error {
 	return wintoast.Push(appID, doc)
 }
 
