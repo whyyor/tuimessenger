@@ -481,7 +481,7 @@ func (view *MainView) OnKeyEvent(event mauview.KeyEvent) bool {
 	case "prev_room":
 		view.SwitchRoom(view.roomList.Previous())
 	case "search_rooms":
-		view.ShowModal(NewFuzzySearchModal(view, 60, 18))
+		view.openSwitcher()
 	case "switch_profile":
 		view.ShowModal(NewProfileSwitcher(view))
 	case "scroll_up":

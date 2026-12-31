@@ -106,7 +106,7 @@ func (p *CommandPalette) commandItems() []*paletteItem {
 		return &paletteItem{section: sectionCommands, title: title, detail: detail, run: run}
 	}
 	items := []*paletteItem{
-		cmd("Search chats", keyHint(main, "search_rooms"), func() { view.ShowModal(NewFuzzySearchModal(view, 60, 18)) }).
+		cmd("Search chats", keyHint(main, "search_rooms"), view.openSwitcher).
 			with("find open switch go to conversation"),
 		cmd("Profile: "+activeProfileTitle(view), keyHint(main, "switch_profile"), func() { view.ShowModal(NewProfileSwitcher(view)) }).
 			with("filter work personal networks show only"),

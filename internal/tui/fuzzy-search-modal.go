@@ -24,6 +24,7 @@ import (
 	"github.com/lithammer/fuzzysearch/fuzzy"
 	"github.com/mattn/go-runewidth"
 	"go.mau.fi/mauview"
+	"maunium.net/go/mautrix/id"
 
 	"github.com/whyyor/tuimessenger/internal/rpc/store"
 	"github.com/whyyor/tuimessenger/internal/tui/config"
@@ -55,13 +56,30 @@ type FuzzySearchModal struct {
 	everything bool
 	frame      *panelFrame
 
+	// detailed draws two rows per chat, like the sidebar; muted is for those rows. Both are as when this opened.
+	detailed bool
+	muted    map[id.RoomID]bool
+
 	// The centred box and the size it wants; Draw fits it to the screen.
 	center       *mauview.Centerer
 	wantW, wantH int
 }
 
+// openSwitcher shows Ctrl+k, taller when each chat takes two rows: nine of them fit, or thirteen one-line ones.
+func (view *MainView) openSwitcher() {
+	height := 18
+	if view.roomList.detailed() {
+		height = 23
+	}
+	view.ShowModal(NewFuzzySearchModal(view, 60, height))
+}
+
 func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearchModal {
-	fs := &FuzzySearchModal{parent: mainView}
+	fs := &FuzzySearchModal{parent: mainView, detailed: mainView.roomList.detailed(), muted: mainView.roomList.mutedSet()}
+	promptWidth := runewidth.StringWidth(searchPrompt)
+	if fs.detailed {
+		promptWidth = chatTextColumn(&mainView.config.Preferences) // typing starts under the names here too
+	}
 	fs.loadRooms()
 
 	fs.results = &fuzzyResultsView{parent: fs}
@@ -80,7 +98,7 @@ func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearch
 		SetTextColor(ColorComposerBar)
 	inputRow := mauview.NewFlex().
 		SetDirection(mauview.FlexColumn).
-		AddFixedComponent(prompt, 4).
+		AddFixedComponent(prompt, promptWidth).
 		AddProportionalComponent(fs.search, 1)
 	flex := mauview.NewFlex().
 		SetDirection(mauview.FlexRow).
@@ -260,6 +278,10 @@ type fuzzyResultsView struct {
 func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 	fs := fr.parent
 	width, height := screen.Size()
+	if fs.detailed {
+		fr.drawDetailed(screen, width, height)
+		return
+	}
 	// Keep the selection in view.
 	if fs.selected < fs.scrollOffset {
 		fs.scrollOffset = fs.selected
@@ -308,6 +330,28 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 			widget.WriteLine(screen, mauview.AlignLeft, draftIcon, marker, y, 1, rowStyle.Foreground(ColorStatusText).Bold(false))
 		}
 		writeNameAlias(screen, 4, y, nameMax, entry.Name, fs.parent.showAlias(entry.RoomID), rowStyle, aliasDim(rowStyle))
+	}
+}
+
+// drawDetailed draws the matches like the sidebar's chats, two rows each, growing up from the prompt.
+func (fr *fuzzyResultsView) drawDetailed(screen mauview.Screen, width, height int) {
+	fs := fr.parent
+	rowHeight := fs.parent.roomList.rowHeight()
+	shown := max(height/rowHeight, 1)
+	if fs.selected < fs.scrollOffset {
+		fs.scrollOffset = fs.selected
+	} else if fs.selected >= fs.scrollOffset+shown {
+		fs.scrollOffset = fs.selected - shown + 1
+	}
+	now := time.Now()
+	for i := fs.scrollOffset; i < min(fs.scrollOffset+shown, len(fs.matches)); i++ {
+		entry := fs.roomList[fs.matches[i].OriginalIndex]
+		// Best match at the bottom, right above the prompt.
+		y := height - (i-fs.scrollOffset+1)*rowHeight
+		fs.parent.roomList.drawDetailed(screen, y, entry, chatRow{
+			width: width, selected: i == fs.selected, marker: ColorTitlePill, muted: fs.muted[entry.RoomID],
+			draft: drafts.has(entry.RoomID), now: now,
+		})
 	}
 }
 

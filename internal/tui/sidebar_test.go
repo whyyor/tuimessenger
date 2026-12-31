@@ -296,7 +296,7 @@ func TestSidebarSettings(t *testing.T) {
 	if main.sidebarWidth != 44 || main.roomList.width != 44 {
 		t.Errorf("width %d, drawn %d", main.sidebarWidth, main.roomList.width)
 	}
-	run("Sidebar style: detailed → compact")
+	run("Chat list and Ctrl+k: detailed → compact")
 	if main.roomList.rowHeight() != 1 {
 		t.Error("compact is one row per chat")
 	}

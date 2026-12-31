@@ -11,6 +11,7 @@ import (
 	"go.mau.fi/mauview"
 
 	"github.com/whyyor/tuimessenger/internal/rpc/store"
+	"github.com/whyyor/tuimessenger/internal/tui/config"
 	"github.com/whyyor/tuimessenger/internal/tui/widget"
 )
 
@@ -32,11 +33,21 @@ func (list *RoomList) visible() int {
 	return max(list.height/list.rowHeight(), 1)
 }
 
+// chatRow is how a two-line chat is drawn; the sidebar and Ctrl+k share it.
+type chatRow struct {
+	width    int
+	selected bool
+	marker   tcell.Color // the selection's ▌
+	muted    bool
+	draft    bool
+	now      time.Time
+}
+
 // drawDetailed draws one chat on rows y and y+1. Columns: the selection's ▌ in 0, the avatar from 2, text after it,
 // and one left empty at the right.
-func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.RoomListEntry, muted bool, now time.Time) {
+func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.RoomListEntry, opts chatRow) {
 	prefs := &list.parent.config.Preferences
-	selected := room.RoomID == list.selected
+	selected, muted := opts.selected, opts.muted
 	loggedOut := networkLoggedOut(room.Bridge) // shown only by show_logged_out, or while open
 	unread := (room.MarkedUnread || !room.UnreadCounts.IsZero()) && !muted
 
@@ -45,9 +56,9 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 		row = row.Background(ColorBarBackground)
 	}
 	for line := range avatarHeight {
-		widget.WriteLinePadded(screen, mauview.AlignLeft, "", 0, y+line, list.width, row)
+		widget.WriteLinePadded(screen, mauview.AlignLeft, "", 0, y+line, opts.width, row)
 		if selected {
-			screen.SetContent(0, y+line, '▌', nil, row.Foreground(ColorSelectionBackground))
+			screen.SetContent(0, y+line, '▌', nil, row.Foreground(opts.marker))
 		}
 	}
 	dim := row.Foreground(ColorStatusText)
@@ -59,22 +70,20 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 		name, preview = dim, dim
 	}
 
-	x := 2
+	x := chatTextColumn(prefs)
 	if prefs.Avatars == "off" {
 		icon, color := BridgeIconColor(room.Bridge)
 		if loggedOut {
 			color = ColorStatusText
 		}
-		widget.WriteLine(screen, mauview.AlignLeft, icon, x, y, 2, row.Foreground(color))
-		x += 2
+		widget.WriteLine(screen, mauview.AlignLeft, icon, avatarColumn, y, 2, row.Foreground(color))
 	} else {
-		drawAvatar(screen, x, y, room.RoomID, room.Name, room.Bridge, row, loggedOut)
-		x += avatarWidth + 1
+		drawAvatar(screen, avatarColumn, y, room.RoomID, room.Name, room.Bridge, row, loggedOut)
 	}
-	right := list.width - 1 // the text ends before this column
+	right := opts.width - 1 // the text ends before this column
 
 	end := right
-	if when := listTime(room.SortingTimestamp, prefs.TimestampStyle, now); when != "" {
+	if when := listTime(room.SortingTimestamp, prefs.TimestampStyle, opts.now); when != "" {
 		end = writeRight(screen, when, end, y, dim)
 	}
 	writeNameAlias(screen, x, y, max(end-x, 0), room.Name, list.parent.showAlias(room.RoomID), name, aliasDim(row))
@@ -94,13 +103,24 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 	if muted {
 		end = writeRight(screen, mutedIcon, end, y+1, dim)
 	}
-	if !selected && drafts.has(room.RoomID) {
+	if opts.draft {
 		end = writeRight(screen, draftIcon, end, y+1, dim)
 	}
 	if prefs.MessagePreviews && end > x {
 		text := runewidth.Truncate(list.chatPreview(room), end-x, "…")
 		widget.WriteLine(screen, mauview.AlignLeft, text, x, y+1, end-x, preview)
 	}
+}
+
+// avatarColumn is where a two-line chat's avatar (or network icon) starts.
+const avatarColumn = 2
+
+// chatTextColumn is where a two-line chat's name and message start.
+func chatTextColumn(prefs *config.UserPreferences) int {
+	if prefs.Avatars == "off" {
+		return avatarColumn + 2
+	}
+	return avatarColumn + avatarWidth + 1
 }
 
 // writeRight writes text ending before column end, and returns where what's left of it must end (one space between).
@@ -175,9 +195,9 @@ func (view *MainView) sidebarItems() []*paletteItem {
 	width := sidebarWidthFor(prefs, 1<<20) // what's asked for, whatever the window
 	next := nextSidebarWidth(width)
 	items := []*paletteItem{
-		cmd("Sidebar style: "+names[compact]+" → "+names[!compact], "", set("sidebar_style", func() {
+		cmd("Chat list and Ctrl+k: "+names[compact]+" → "+names[!compact], "", set("sidebar_style", func() {
 			prefs.SidebarStyle = map[bool]string{true: "compact"}[!compact]
-		})).with("chat list density rows"),
+		})).with("sidebar style density rows switcher"),
 		cmd(fmt.Sprintf("Sidebar width: %d → %d", width, next), "", set("sidebar_width", func() {
 			prefs.SidebarWidth = next
 		})).with("chat list wider narrower size"),
@@ -191,7 +211,7 @@ func (view *MainView) sidebarItems() []*paletteItem {
 		cmd("Avatars: "+avatars[off]+" → "+avatars[!off], "", set("avatars", func() {
 			prefs.Avatars = map[bool]string{true: "off"}[!off]
 		})).with("profile picture photo sidebar"),
-		cmd("Message previews in the sidebar: "+onOff(prefs.MessagePreviews)+" → "+onOff(!prefs.MessagePreviews), "", set("message_previews", func() {
+		cmd("Message previews in the chat list and Ctrl+k: "+onOff(prefs.MessagePreviews)+" → "+onOff(!prefs.MessagePreviews), "", set("message_previews", func() {
 			prefs.MessagePreviews = !prefs.MessagePreviews
 		})).with("last message privacy hide"))
 }
