@@ -165,7 +165,9 @@ func TestSwitcherSkipsOpenChat(t *testing.T) {
 }
 
 func TestSwitcherIsAPanelWithPillTitle(t *testing.T) {
-	fs := NewFuzzySearchModal(aliasMain(t), 46, 16)
+	main := aliasMain(t)
+	main.config.Preferences.SidebarStyle = "compact"
+	fs := NewFuzzySearchModal(main, 46, 16)
 	const w, h = 60, 18
 	sim := tcell.NewSimulationScreen("")
 	_ = sim.Init()

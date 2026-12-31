@@ -24,7 +24,7 @@ var (
 	// selection bar.
 	ColorBorder = tcell.NewHexColor(0x54546d)
 	// ColorUnreadBadge marks rooms with unread messages in the room list.
-	ColorUnreadBadge = tcell.NewHexColor(0x7fb4ca)
+	ColorUnreadBadge = tcell.NewHexColor(0xf92672)
 	// ColorUnreadHighlight marks rooms with unread mentions in the room list.
 	ColorUnreadHighlight = tcell.NewHexColor(0xe6c384)
 	// ColorComposerBar is the accent line beside the message composer,

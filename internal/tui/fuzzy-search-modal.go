@@ -56,7 +56,7 @@ type FuzzySearchModal struct {
 	everything bool
 	frame      *panelFrame
 
-	// detailed draws two rows per chat, like the sidebar; muted is for those rows. Both are as when this opened.
+	// detailed draws chats with avatars and messages, like the sidebar; muted is for those rows. Both are as when this opened.
 	detailed bool
 	muted    map[id.RoomID]bool
 
@@ -65,20 +65,22 @@ type FuzzySearchModal struct {
 	wantW, wantH int
 }
 
-// openSwitcher shows Ctrl+k, taller when each chat takes two rows: nine of them fit, or thirteen one-line ones.
+// openSwitcher shows Ctrl+k, taller when chats take two lines: nine of them fit, or thirteen one-line ones.
 func (view *MainView) openSwitcher() {
 	height := 18
 	if view.roomList.detailed() {
-		height = 23
+		height = 9*detailedRowHeight + 4 // the selection's last half row, title, prompt and padding
 	}
 	view.ShowModal(NewFuzzySearchModal(view, 60, height))
 }
 
 func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearchModal {
 	fs := &FuzzySearchModal{parent: mainView, detailed: mainView.roomList.detailed(), muted: mainView.roomList.mutedSet()}
-	promptWidth := runewidth.StringWidth(searchPrompt)
+	promptText, promptWidth, gap := searchPrompt, runewidth.StringWidth(searchPrompt), 1
 	if fs.detailed {
-		promptWidth = chatTextColumn(&mainView.config.Preferences) // typing starts under the names here too
+		promptText = " " + searchPrompt // under the avatars, and typing under the names
+		promptWidth = max(chatTextColumn(&mainView.config.Preferences), promptWidth+1)
+		gap = 0 // chats bring their own empty rows
 	}
 	fs.loadRooms()
 
@@ -94,7 +96,7 @@ func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearch
 	// under the names), then a padding row. The best match sits nearest it.
 	prompt := mauview.NewTextView().
 		// nf-md-magnify: a larger, bolder glyph than Font Awesome's search.
-		SetText(searchPrompt).
+		SetText(promptText).
 		SetTextColor(ColorComposerBar)
 	inputRow := mauview.NewFlex().
 		SetDirection(mauview.FlexColumn).
@@ -102,9 +104,9 @@ func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearch
 		AddProportionalComponent(fs.search, 1)
 	flex := mauview.NewFlex().
 		SetDirection(mauview.FlexRow).
-		AddFixedComponent(spacer{}, 1).
+		AddFixedComponent(spacer{}, gap).
 		AddProportionalComponent(fs.results, 1).
-		AddFixedComponent(spacer{}, 1).
+		AddFixedComponent(spacer{}, gap).
 		AddFixedComponent(inputRow, 1)
 
 	// A solid borderless panel with a centred pill title; the borderless box
@@ -333,11 +335,10 @@ func (fr *fuzzyResultsView) Draw(screen mauview.Screen) {
 	}
 }
 
-// drawDetailed draws the matches like the sidebar's chats, two rows each, growing up from the prompt.
+// drawDetailed draws the matches like the sidebar's chats, growing up from the prompt.
 func (fr *fuzzyResultsView) drawDetailed(screen mauview.Screen, width, height int) {
 	fs := fr.parent
-	rowHeight := fs.parent.roomList.rowHeight()
-	shown := max(height/rowHeight, 1)
+	shown := detailedVisible(height)
 	if fs.selected < fs.scrollOffset {
 		fs.scrollOffset = fs.selected
 	} else if fs.selected >= fs.scrollOffset+shown {
@@ -347,7 +348,7 @@ func (fr *fuzzyResultsView) drawDetailed(screen mauview.Screen, width, height in
 	for i := fs.scrollOffset; i < min(fs.scrollOffset+shown, len(fs.matches)); i++ {
 		entry := fs.roomList[fs.matches[i].OriginalIndex]
 		// Best match at the bottom, right above the prompt.
-		y := height - (i-fs.scrollOffset+1)*rowHeight
+		y := height - 1 - (i-fs.scrollOffset+1)*detailedRowHeight
 		fs.parent.roomList.drawDetailed(screen, y, entry, chatRow{
 			width: width, selected: i == fs.selected, marker: ColorTitlePill, muted: fs.muted[entry.RoomID],
 			draft: drafts.has(entry.RoomID), now: now,

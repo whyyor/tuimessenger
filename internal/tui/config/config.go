@@ -53,7 +53,7 @@ type UserPreferences struct {
 	// SidebarWidth: 0 is the style's own width.
 	SidebarWidth int `yaml:"sidebar_width" min:"20" max:"80" default:"38" doc:"The chat list's width in columns (unset: 38, or 25 when compact). At most half the window."`
 	// Avatars: "" is initials.
-	Avatars              string `yaml:"avatars" enum:"initials,off" default:"initials" doc:"Avatars in the detailed chat list and Ctrl+k: a coloured tile with the chat's initials, or off."`
+	Avatars              string `yaml:"avatars" enum:"initials,off" default:"initials" doc:"Avatars in the detailed chat list and Ctrl+k: a tinted square with the chat's initials (in its middle where the terminal shows images), or off."`
 	MessagePreviews      bool   `yaml:"message_previews" default:"true" doc:"Show each chat's last message in the detailed chat list and Ctrl+k."`
 	HideAliases          bool   `yaml:"hide_aliases" doc:"Keep your chat aliases out of lists and headers; they still match when searching."`
 	HideTimestamp        bool   `yaml:"hide_timestamp" doc:"Hide message times in the classic layout."`

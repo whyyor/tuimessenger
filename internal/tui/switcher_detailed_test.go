@@ -45,17 +45,17 @@ func TestDetailedSwitcher(t *testing.T) {
 	previewX, previewY := find("dinner at 8?")
 	_, otherY := find("Arjun: Photo")
 	promptX, promptY := find("\U000f0349")
-	if previewX != nameX || previewY != nameY+1 {
+	if previewX != nameX+2 || previewY != nameY+1 {
 		t.Errorf("the message is right under the name: %d,%d and %d,%d", nameX, nameY, previewX, previewY)
 	}
-	if promptY != previewY+2 || otherY != nameY-1 {
+	if promptY != previewY+2 || otherY != nameY-2 {
 		t.Errorf("the list grows up from the prompt: rows %d, %d, prompt %d", otherY, nameY, promptY)
 	}
 	if typedX := promptX + strings.Index(string([]rune(rows[promptY])[promptX:]), "m") - len("\U000f0349") + 1; typedX != nameX {
 		t.Errorf("typing starts at %d, the names at %d", typedX, nameX)
 	}
 	for _, y := range []int{nameY, previewY} {
-		if r, _, style, _ := sim.GetContent(nameX-7, y); r != '▌' {
+		if r, _, style, _ := sim.GetContent(nameX-8, y); r != '▐' {
 			t.Errorf("row %d of the selected chat has the marker, got %q", y, r)
 		} else if fg, _, _ := style.Decompose(); fg != ColorTitlePill {
 			t.Error("the marker has the title's colour")
@@ -79,7 +79,7 @@ func TestDetailedSwitcherScrolls(t *testing.T) {
 	main.config.LoadKeybindings()
 	main.openSwitcher()
 	fs := main.modal.(*FuzzySearchModal)
-	for _, height := range []int{30, 11} {
+	for _, height := range []int{35, 11} {
 		fs.selected, fs.scrollOffset = 0, 0
 		for i := range 20 {
 			_, rows := drawSwitcherAt(fs, 80, height)
@@ -92,7 +92,7 @@ func TestDetailedSwitcherScrolls(t *testing.T) {
 			t.Errorf("past the last comes the first, got %d", fs.selected)
 		}
 	}
-	_, rows := drawSwitcherAt(fs, 80, 30)
+	_, rows := drawSwitcherAt(fs, 80, 35)
 	if n := strings.Count(strings.Join(rows, "\n"), "chat-"); n != 9 {
 		t.Errorf("%d chats fit, want 9", n)
 	}

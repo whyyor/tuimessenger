@@ -116,12 +116,12 @@ tuimessenger:
 |---|---|
 | `background` / `text` | `background` / `text`: the whole screen |
 | `primary` | `accent` (composer bar), `selection` |
-| `accent` | `sidebar_selection`, Ctrl+k's pill, `pill_pink` |
+| `accent` | `sidebar_selection`, Ctrl+k's pill, unread counts, `pill_pink` |
 | `backgroundPanel` | `panel` (Ctrl+k, Ctrl+p) |
 | `backgroundElement` | `selection_bar`, `code_background` |
 | `border` | `border` |
 | `text` / `textMuted` | `bar_text` / `dim_text` |
-| `success` / `info` / `warning` / `error` | toasts, Ctrl+p's pill, unread counts, pills |
+| `success` / `info` / `warning` / `error` | toasts, Ctrl+p's pill, pills |
 | `secondary` | `pill_violet` |
 | `markdownCode` | `inline_code` |
 | `background` (or `selectedListItemText`) | text on selections and pills |
@@ -198,7 +198,7 @@ Generated from tuimessenger's code, so it's always complete.
 | `sidebar_on_start` | `true` | `true`, `false` | Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session). |
 | `sidebar_style` | `detailed` | `detailed`, `compact` | How the chat list and Ctrl+k look: detailed (two lines per chat, with avatar, last message and time) or compact (one line). |
 | `sidebar_width` | `38` | 20 to 80 | The chat list's width in columns (unset: 38, or 25 when compact). At most half the window. |
-| `avatars` | `initials` | `initials`, `off` | Avatars in the detailed chat list and Ctrl+k: a coloured tile with the chat's initials, or off. |
+| `avatars` | `initials` | `initials`, `off` | Avatars in the detailed chat list and Ctrl+k: a tinted square with the chat's initials (in its middle where the terminal shows images), or off. |
 | `message_previews` | `true` | `true`, `false` | Show each chat's last message in the detailed chat list and Ctrl+k. |
 | `hide_aliases` | `false` | `true`, `false` | Keep your chat aliases out of lists and headers; they still match when searching. |
 | `hide_timestamp` | `false` | `true`, `false` | Hide message times in the classic layout. |
@@ -262,7 +262,7 @@ The defaults are the `tuimessenger` theme's. A colour marked *follows* takes the
 | `toast_info` | `#a8a9eb` | Info toasts. |
 | `toast_warning` | `#f9cc6c` | Warning toasts. |
 | `toast_error` | `#fd6883` | Error toasts. |
-| `unread_badge` | `#7fb4ca` | Unread counts. |
+| `unread_badge` | `#f92672` | Unread counts. *Follows `sidebar_selection`.* |
 | `unread_mention` | `#e6c384` | Unread counts with a mention of you. |
 | `pill_yellow` | `#e6c384` | Pills such as the Ctrl+m hint. |
 | `pill_pink` | `#d27e99` | The search pill. |

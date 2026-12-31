@@ -20,31 +20,43 @@ func (list *RoomList) detailed() bool {
 	return list.parent != nil && list.parent.config != nil && list.parent.config.Preferences.SidebarStyle != "compact"
 }
 
+// detailedRowHeight is an empty row, then the two rows of avatar and text.
+const detailedRowHeight = 1 + avatarHeight
+
 // rowHeight is how many screen rows one chat takes.
 func (list *RoomList) rowHeight() int {
 	if list.detailed() {
-		return avatarHeight
+		return detailedRowHeight
 	}
 	return 1
 }
 
 // visible is how many whole chats fit on screen.
 func (list *RoomList) visible() int {
-	return max(list.height/list.rowHeight(), 1)
+	if list.detailed() {
+		return detailedVisible(list.height)
+	}
+	return max(list.height, 1)
+}
+
+// detailedVisible is how many two-line chats fit in height rows, with half a row for the selection under the last.
+func detailedVisible(height int) int {
+	return max((height-1)/detailedRowHeight, 1)
 }
 
 // chatRow is how a two-line chat is drawn; the sidebar and Ctrl+k share it.
 type chatRow struct {
 	width    int
 	selected bool
-	marker   tcell.Color // the selection's ▌
+	marker   tcell.Color // the line beside the selection
 	muted    bool
 	draft    bool
 	now      time.Time
 }
 
-// drawDetailed draws one chat on rows y and y+1. Columns: the selection's ▌ in 0, the avatar from 2, text after it,
-// and one left empty at the right.
+// drawDetailed draws one chat from row y: an empty row, then its avatar beside name and time, and network, last
+// message and unread count. Columns: the selection's line in 0, the avatar from 2, text after it, one empty at the
+// right. The selection also takes half of the empty rows above and below.
 func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.RoomListEntry, opts chatRow) {
 	prefs := &list.parent.config.Preferences
 	selected, muted := opts.selected, opts.muted
@@ -54,31 +66,21 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 	row := tcell.StyleDefault
 	if selected {
 		row = row.Background(ColorBarBackground)
+		drawSelection(screen, y, opts.width, opts.marker)
 	}
-	for line := range avatarHeight {
-		widget.WriteLinePadded(screen, mauview.AlignLeft, "", 0, y+line, opts.width, row)
-		if selected {
-			screen.SetContent(0, y+line, '▌', nil, row.Foreground(opts.marker))
-		}
-	}
+	y++
 	dim := row.Foreground(ColorStatusText)
 	name, preview := row.Bold(unread || selected), dim
 	if unread {
-		preview = row
+		preview = row.Foreground(softText())
 	}
 	if loggedOut {
 		name, preview = dim, dim
 	}
 
 	x := chatTextColumn(prefs)
-	if prefs.Avatars == "off" {
-		icon, color := BridgeIconColor(room.Bridge)
-		if loggedOut {
-			color = ColorStatusText
-		}
-		widget.WriteLine(screen, mauview.AlignLeft, icon, avatarColumn, y, 2, row.Foreground(color))
-	} else {
-		drawAvatar(screen, avatarColumn, y, room.RoomID, room.Name, room.Bridge, row, loggedOut)
+	if prefs.Avatars != "off" {
+		drawAvatar(screen, prefs.ImageProtocol, avatarColumn, y, room.RoomID, room.Name, loggedOut)
 	}
 	right := opts.width - 1 // the text ends before this column
 
@@ -96,7 +98,7 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 			if room.UnreadHighlights > 0 {
 				color = ColorUnreadHighlight
 			}
-			count, style = " "+count+" ", tcell.StyleDefault.Background(color).Foreground(ColorOnPill).Bold(true)
+			count, style = " "+count+" ", tcell.StyleDefault.Background(color).Foreground(textOn(color)).Bold(true)
 		}
 		end = writeRight(screen, count, end, y+1, style)
 	}
@@ -106,21 +108,61 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 	if opts.draft {
 		end = writeRight(screen, draftIcon, end, y+1, dim)
 	}
+	icon, iconColor := BridgeIconColor(room.Bridge)
+	if loggedOut {
+		iconColor = ColorStatusText
+	}
+	widget.WriteLine(screen, mauview.AlignLeft, icon, x, y+1, 2, row.Foreground(iconColor))
+	x += 2
 	if prefs.MessagePreviews && end > x {
 		text := runewidth.Truncate(list.chatPreview(room), end-x, "…")
 		widget.WriteLine(screen, mauview.AlignLeft, text, x, y+1, end-x, preview)
 	}
 }
 
-// avatarColumn is where a two-line chat's avatar (or network icon) starts.
+// drawSelection draws the selected chat's background from the lower half of row y to the upper half of the one after
+// the chat, and its line in the right half of column 0: touching the background, it needs no third colour in a cell.
+func drawSelection(screen mauview.Screen, y, width int, marker tcell.Color) {
+	line, half := tcell.StyleDefault.Foreground(marker), tcell.StyleDefault.Foreground(ColorBarBackground)
+	bottom := y + detailedRowHeight
+	for x := 1; x < width; x++ {
+		screen.SetContent(x, y, '▄', nil, half)
+		screen.SetContent(x, bottom, '▀', nil, half)
+	}
+	screen.SetContent(0, y, '▗', nil, line)
+	screen.SetContent(0, bottom, '▝', nil, line)
+	for row := y + 1; row < bottom; row++ {
+		screen.SetContent(0, row, '▐', nil, line)
+		widget.WriteLinePadded(screen, mauview.AlignLeft, "", 1, row, width-1, tcell.StyleDefault.Background(ColorBarBackground))
+	}
+}
+
+// softText lies between dim and normal text: an unread message, a little quieter than the name above it.
+func softText() tcell.Color {
+	text := ColorText
+	if !text.Valid() {
+		text = tcell.NewHexColor(0xe6e6e6)
+	}
+	return mixColor(ColorStatusText, text, 45)
+}
+
+// textOn is a readable text colour on a solid block of color.
+func textOn(color tcell.Color) tcell.Color {
+	if luminance(color) > 0.5 {
+		return tcell.NewHexColor(0x1f1f28)
+	}
+	return tcell.NewHexColor(0xfff1f3)
+}
+
+// avatarColumn is where a two-line chat's avatar starts.
 const avatarColumn = 2
 
 // chatTextColumn is where a two-line chat's name and message start.
 func chatTextColumn(prefs *config.UserPreferences) int {
 	if prefs.Avatars == "off" {
-		return avatarColumn + 2
+		return avatarColumn
 	}
-	return avatarColumn + avatarWidth + 1
+	return avatarColumn + avatarWidth + 2
 }
 
 // writeRight writes text ending before column end, and returns where what's left of it must end (one space between).
