@@ -34,6 +34,7 @@ import (
 	"github.com/whyyor/tuimessenger/internal/rpc/client"
 	"github.com/whyyor/tuimessenger/internal/rpc/store"
 	"github.com/whyyor/tuimessenger/internal/tui/config"
+	"github.com/whyyor/tuimessenger/internal/tui/lib/open"
 	"github.com/whyyor/tuimessenger/internal/tui/messages"
 	"github.com/whyyor/tuimessenger/internal/tui/widget"
 )
@@ -354,6 +355,37 @@ func (view *MessageView) handleMessageClick(message *messages.UIMessage, mod tce
 	return true
 }
 
+// clickLink opens the link at a cell of the message, or its card; false if there's neither there.
+func (view *MessageView) clickLink(msg *messages.UIMessage, x, y, width int) bool {
+	switch link := msg.LinkAt(x, y, width); {
+	case link == messages.ToggleCard:
+		return view.ToggleCard(msg)
+	case messages.IsWebURL(link):
+		openLink(link)
+		view.parent.AddServiceMessage("Opening %s", link)
+		return true
+	}
+	return false
+}
+
+// openLink is replaced in tests.
+var openLink = func(url string) { _ = open.Open(url) }
+
+// ToggleCard opens or closes the message's cards, keeping its first row where it is on screen.
+func (view *MessageView) ToggleCard(msg *messages.UIMessage) bool {
+	view.lock.Lock()
+	before := view.TotalHeight()
+	if !msg.ToggleCard() {
+		view.lock.Unlock()
+		return false
+	}
+	view.update(view.drawWidth)
+	grew := view.TotalHeight() - before
+	view.lock.Unlock()
+	view.AddScrollOffset(grew)
+	return true
+}
+
 func (view *MessageView) handleUsernameClick(message *messages.UIMessage, prevMessage *messages.UIMessage) bool {
 	// TODO this is needed if senders are hidden for messages from the same sender (see Draw method)
 	//if prevMessage != nil && prevMessage.SenderName == message.SenderName {
@@ -438,6 +470,9 @@ func (view *MessageView) OnMouseEvent(event mauview.MouseEvent) bool {
 				return true
 			case lay.name && offset == boolInt(lay.gap):
 				return view.handleUsernameClick(message, prevMessage)
+			}
+			if view.clickLink(message, x-lay.x, offset-boolInt(lay.gap)-boolInt(lay.name), lay.inner) {
+				return true
 			}
 			return view.handleMessageClick(message, event.Modifiers())
 		}

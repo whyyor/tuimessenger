@@ -45,6 +45,7 @@ var Actions = map[string][]Action{
 		{"select_next", "Select the next message"},
 		{"confirm", "Open its thread, else do what visual mode was opened for (reply by default)"},
 		{"open", "View, play or open the message (image, GIF, voice, video, file, link)"},
+		{"expand", "Show all of a long card (GitHub, Jira…), or shorten it again"},
 		{"reply", "Reply to it"},
 		{"react", "React with any emoji"},
 		{"quick_react_1", "React with 👍"},

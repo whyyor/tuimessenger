@@ -30,6 +30,8 @@ import (
 type HTMLMessage struct {
 	Root      html.Entity
 	TextColor tcell.Color
+	// Accent is the colour of the bar beside quotes and cards.
+	Accent tcell.Color
 }
 
 func NewHTMLMessage(room *store.RoomStore, evt *database.Event, content *event.MessageEventContent, root html.Entity) *UIMessage {
@@ -55,7 +57,7 @@ func (hw *HTMLMessage) Draw(screen mauview.Screen, msg *UIMessage) {
 		}, html.AdjustStyleReasonNormal)
 	}
 	screen.Clear()
-	hw.Root.Draw(screen, html.DrawContext{IsSelected: msg.IsSelected})
+	hw.Root.Draw(screen, html.DrawContext{IsSelected: msg.IsSelected, Accent: hw.Accent})
 }
 
 func (hw *HTMLMessage) OnKeyEvent(event mauview.KeyEvent) bool {

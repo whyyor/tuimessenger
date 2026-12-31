@@ -65,7 +65,7 @@ type UserPreferences struct {
 	DisableHTML          bool   `yaml:"disable_html" user:"-"`
 	DisableDownloads     bool   `yaml:"disable_downloads" doc:"Don't download media in the background for previews."`
 	DisableNotifications bool   `yaml:"disable_notifications" doc:"No desktop notifications."`
-	DisableShowURLs      bool   `yaml:"disable_show_urls" doc:"Don't show a link's address after its text when they differ."`
+	ShowLinkAddresses    bool   `yaml:"show_link_addresses" doc:"Show a link's address after its text when they differ. Space opens the link and u copies it either way."`
 
 	InlineURLMode string `yaml:"inline_url_mode" enum:"auto,enable,disable" default:"auto" doc:"Clickable links (OSC 8): auto turns them on in terminals known to support them (Ghostty, kitty, iTerm2, foot, VTE)."`
 	// ImageProtocol: "" auto-detects kitty graphics (or sixels in Windows Terminal), "kitty" and "sixel" force one,

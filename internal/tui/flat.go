@@ -116,6 +116,8 @@ func (view *MessageView) drawFlat(screen mauview.Screen, msg *messages.UIMessage
 	}
 	h := msg.Height()
 	msg.RowHighlight = true
+	_, accent := flatName(msg)
+	msg.SetAccent(accent)
 	msg.Draw(mauview.NewProxyScreen(screen, lay.x, row, lay.inner, h))
 	total := h + boolInt(lay.metaRow)
 	metaX, metaY := lay.metaX, row+total-1

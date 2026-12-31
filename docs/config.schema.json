@@ -298,6 +298,7 @@
               "select_next",
               "confirm",
               "open",
+              "expand",
               "reply",
               "react",
               "quick_react_1",
@@ -384,11 +385,6 @@
           "description": "No desktop notifications.",
           "type": "boolean"
         },
-        "disable_show_urls": {
-          "default": false,
-          "description": "Don't show a link's address after its text when they differ.",
-          "type": "boolean"
-        },
         "enable_panels": {
           "default": false,
           "description": "Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own.",
@@ -443,6 +439,11 @@
           "default": "all",
           "description": "The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles.",
           "type": "string"
+        },
+        "show_link_addresses": {
+          "default": false,
+          "description": "Show a link's address after its text when they differ. Space opens the link and u copies it either way.",
+          "type": "boolean"
         },
         "show_logged_out": {
           "default": false,

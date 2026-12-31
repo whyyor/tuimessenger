@@ -63,7 +63,7 @@ func TestFlatGroup(t *testing.T) {
 	want := []string{
 		"  PR  Priya  " + at(1),
 		"      deploy failed",
-		"      SA 1 reply 1 new  last " + at(4),
+		"      SA 1 reply 1 new  last " + threadTime(start.Add(4*time.Minute), "absolute", time.Now()), // a day, just after midnight
 		"      again",
 		"",
 		"  YO  You  " + at(3),

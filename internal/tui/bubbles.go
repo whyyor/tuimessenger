@@ -182,6 +182,7 @@ func (view *MessageView) drawBubble(screen mauview.Screen, msg *messages.UIMessa
 		return view.drawFlat(screen, msg, lay, top, width)
 	}
 	msg.RowHighlight = false
+	msg.SetAccent(tcell.ColorDefault)
 	row := top + boolInt(lay.gap)
 	if lay.name {
 		widget.WriteLine(screen, mauview.AlignLeft, msg.GetSenderName(), 1, row, width-1,

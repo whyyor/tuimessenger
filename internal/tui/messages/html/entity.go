@@ -34,6 +34,10 @@ const (
 type DrawContext struct {
 	IsSelected   bool
 	BareMessages bool
+	// Accent is the colour of the bar beside quotes and cards; the default is grey.
+	Accent tcell.Color
+	// Link, when set, always names the link being drawn, so a click can be matched to it.
+	Link *string
 }
 
 type Entity interface {

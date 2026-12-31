@@ -207,7 +207,7 @@ Generated from tuimessenger's code, so it's always complete.
 | `disable_emojis` | `false` | `true`, `false` | Don't turn :shortcodes: into emoji when sending, and no Tab completion for them. |
 | `disable_downloads` | `false` | `true`, `false` | Don't download media in the background for previews. |
 | `disable_notifications` | `false` | `true`, `false` | No desktop notifications. |
-| `disable_show_urls` | `false` | `true`, `false` | Don't show a link's address after its text when they differ. |
+| `show_link_addresses` | `false` | `true`, `false` | Show a link's address after its text when they differ. Space opens the link and u copies it either way. |
 | `inline_url_mode` | `auto` | `auto`, `enable`, `disable` | Clickable links (OSC 8): auto turns them on in terminals known to support them (Ghostty, kitty, iTerm2, foot, VTE). |
 | `image_protocol` | `auto` | `auto`, `kitty`, `sixel`, `ansi` | How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…) and sixels in Windows Terminal, sixel uses sixels (foot, xterm, mlterm…), ansi uses coloured half-blocks everywhere. |
 | `enable_panels` | `false` | `true`, `false` | Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own. |
@@ -325,6 +325,7 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 | `select_next` | `Down`, `j` | Select the next message |
 | `confirm` | `Enter`, `l` | Open its thread, else do what visual mode was opened for (reply by default) |
 | `open` | `Space` | View, play or open the message (image, GIF, voice, video, file, link) |
+| `expand` | `m` | Show all of a long card (GitHub, Jira…), or shorten it again |
 | `reply` | `r` | Reply to it |
 | `react` | `+` | React with any emoji |
 | `quick_react_1` | `1` | React with 👍 |

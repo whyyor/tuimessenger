@@ -19,6 +19,7 @@ package html
 import (
 	"fmt"
 	"regexp"
+	"unicode/utf8"
 
 	"github.com/mattn/go-runewidth"
 
@@ -88,12 +89,18 @@ func (te *TextEntity) CalculateBuffer(width, startX int, ctx DrawContext) int {
 	if te.buffer == nil {
 		te.buffer = []string{}
 	}
+	width = max(width, 1) // nested lists in a narrow chat leave less than nothing
 	bufPtr := 0
 	text := te.Text
 	textStartX := te.startX
 	for {
 		// TODO add option no wrap and character wrap options
 		extract := runewidth.Truncate(text, width-textStartX, "")
+		if extract == "" && textStartX == 0 {
+			// Not even one character fits: put it there anyway, or this never ends.
+			_, size := utf8.DecodeRuneInString(text)
+			extract = text[:size]
+		}
 		extract, wordWrapped := trim(extract, text, ctx.BareMessages)
 		if !wordWrapped && textStartX > 0 {
 			if bufPtr < len(te.buffer) {

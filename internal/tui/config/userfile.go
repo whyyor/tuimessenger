@@ -155,6 +155,9 @@ func PreferenceOptions() []Option {
 	return opts
 }
 
+// retiredPreferences no longer do anything, but aren't mistakes in a file written for an older version.
+var retiredPreferences = []string{"disable_show_urls"}
+
 // Options is every setting.
 func Options() []Option {
 	opts := TopOptions()
@@ -356,6 +359,9 @@ func (uf *UserFile) parsePreferences(node *yaml.Node) []string {
 		key, value := node.Content[i].Value, node.Content[i+1]
 		line := node.Content[i].Line
 		idx := slices.IndexFunc(opts, func(o Option) bool { return o.Key == key })
+		if idx < 0 && slices.Contains(retiredPreferences, key) {
+			continue
+		}
 		if idx < 0 {
 			problems = append(problems, fmt.Sprintf("line %d: unknown preference %q%s", line, key, didYouMean(key, known)))
 			continue

@@ -56,6 +56,10 @@ func (view *RoomView) onVisualKey(action string) bool {
 		if selected != nil {
 			view.OpenSelected(selected)
 		}
+	case "expand":
+		if selected != nil && !msgView.ToggleCard(selected) {
+			view.AddServiceMessage("Nothing more to show in that message")
+		}
 	case "react":
 		if selected != nil {
 			view.OpenReactPicker(selected.ID)
@@ -76,7 +80,7 @@ func (view *RoomView) onVisualKey(action string) bool {
 		done()
 	case "copy_link":
 		if selected != nil {
-			if url := messages.FirstURL(selected.Renderer.PlainText()); url != "" {
+			if url := selected.MainURL(); url != "" {
 				go view.CopyToClipboard(url, "clipboard")
 				view.AddServiceMessage("Copied %s", url)
 			} else {
