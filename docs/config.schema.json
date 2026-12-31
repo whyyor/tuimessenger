@@ -463,7 +463,7 @@
         },
         "sidebar_width": {
           "default": 38,
-          "description": "The chat list's width in columns (unset: 38, or 25 when compact). It gets narrower in small windows.",
+          "description": "The chat list's width in columns (unset: 38, or 25 when compact). At most half the window.",
           "maximum": 80,
           "minimum": 20,
           "type": "integer"

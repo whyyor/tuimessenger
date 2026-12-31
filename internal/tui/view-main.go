@@ -80,17 +80,17 @@ const (
 	compactListWidth  = 25
 )
 
-// sidebarWidthFor is the sidebar's width in a window of the given width: what the settings ask for, but no more
-// than a third of the window (and never squeezed below the compact width for that).
+// sidebarWidthFor is the sidebar's width in a window of the given width: sidebar_width, up to half the window, or
+// else the style's own width, up to a third. Neither limit squeezes it below the compact width.
 func sidebarWidthFor(prefs *config.UserPreferences, window int) int {
-	want := prefs.SidebarWidth
+	want, limit := prefs.SidebarWidth, window/2
 	if want <= 0 {
-		want = detailedListWidth
+		want, limit = detailedListWidth, window/3
 		if prefs.SidebarStyle == "compact" {
 			want = compactListWidth
 		}
 	}
-	return min(want, max(window/3, compactListWidth))
+	return min(want, max(limit, compactListWidth))
 }
 
 // layoutSidebar puts the chat list and the chat side by side. mauview can't resize a part, so they're put together

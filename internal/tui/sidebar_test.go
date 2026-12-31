@@ -247,7 +247,7 @@ func TestSidebarWidth(t *testing.T) {
 		want        int
 	}{
 		{"", 0, 200, 38}, {"compact", 0, 200, 25}, {"", 50, 200, 50}, {"compact", 40, 200, 40},
-		{"", 0, 90, 30}, {"", 0, 60, 25}, {"", 20, 60, 20},
+		{"", 0, 90, 30}, {"", 50, 120, 50}, {"", 50, 80, 40}, {"", 0, 60, 25}, {"", 20, 60, 20},
 	} {
 		prefs := &config.UserPreferences{SidebarStyle: c.style, SidebarWidth: c.set}
 		if got := sidebarWidthFor(prefs, c.window); got != c.want {

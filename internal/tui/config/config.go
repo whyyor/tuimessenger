@@ -51,7 +51,7 @@ type UserPreferences struct {
 	// SidebarStyle: "" is detailed.
 	SidebarStyle string `yaml:"sidebar_style" enum:"detailed,compact" default:"detailed" doc:"How the chat list looks: detailed (two lines per chat, with avatar, last message and time) or compact (one line)."`
 	// SidebarWidth: 0 is the style's own width.
-	SidebarWidth int `yaml:"sidebar_width" min:"20" max:"80" default:"38" doc:"The chat list's width in columns (unset: 38, or 25 when compact). It gets narrower in small windows."`
+	SidebarWidth int `yaml:"sidebar_width" min:"20" max:"80" default:"38" doc:"The chat list's width in columns (unset: 38, or 25 when compact). At most half the window."`
 	// Avatars: "" is initials.
 	Avatars              string `yaml:"avatars" enum:"initials,off" default:"initials" doc:"Avatars in the detailed chat list: a coloured tile with the chat's initials, or off."`
 	MessagePreviews      bool   `yaml:"message_previews" default:"true" doc:"Show each chat's last message in the detailed chat list."`
