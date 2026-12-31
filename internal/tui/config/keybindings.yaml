@@ -78,4 +78,5 @@ room:
     'Ctrl+d': scroll_down
     'PageUp': scroll_up
     'PageDown': scroll_down
+    'Ctrl+o': also_send
     'Enter': send

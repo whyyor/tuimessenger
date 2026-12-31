@@ -281,6 +281,7 @@
               "emoji",
               "mark_read",
               "clear",
+              "also_send",
               "scroll_up",
               "scroll_down",
               "none"

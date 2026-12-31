@@ -34,6 +34,13 @@ type bubbleLayout struct {
 	x       int // content column
 	barX    int
 	rows    int
+	thread  *threadLine // the row under a message with replies
+}
+
+// rule is a line across the pane with a label, other than a day's.
+type rule struct {
+	label string
+	color tcell.Color
 }
 
 func boolInt(b bool) int {
@@ -141,6 +148,9 @@ func (view *MessageView) layoutBubbleMeta(msg *messages.UIMessage, width int, is
 		lay.barX, lay.x = 0, 2
 	}
 	lay.rows = boolInt(lay.gap) + boolInt(lay.name) + msg.Height() + boolInt(lay.metaRow)
+	if lay.thread = view.threads[msg.ID]; lay.thread != nil {
+		lay.rows++
+	}
 	return lay
 }
 
@@ -149,7 +159,9 @@ func (view *MessageView) layoutBubbleMeta(msg *messages.UIMessage, width int, is
 func (view *MessageView) drawBubble(screen mauview.Screen, msg *messages.UIMessage, lay *bubbleLayout, top, width int) (first, last int) {
 	dim := tcell.StyleDefault.Foreground(ColorStatusText)
 	if lay.service {
-		if msg.IsDateChange {
+		if r, ok := view.rules[msg]; ok {
+			drawRule(screen, r.label, top, width, width-2, r.color)
+		} else if msg.IsDateChange {
 			drawDateRule(screen, dayLabel(msg.Time(), time.Now()), top, width)
 		} else {
 			msg.Draw(mauview.NewProxyScreen(screen, lay.x, top, lay.inner, msg.Height()))
@@ -194,6 +206,10 @@ func (view *MessageView) drawBubble(screen mauview.Screen, msg *messages.UIMessa
 				}
 			}
 		}
+	}
+
+	if lay.thread != nil {
+		lay.thread.draw(screen, lay.x, lay.x+lay.inner, row+total, lay.own, view.config.Preferences.TimestampStyle, time.Now())
 	}
 
 	metaY := row + h - 1
@@ -270,10 +286,14 @@ const dateRuleShare = 35
 
 // drawDateRule draws a short centred "──── October 20, 2026 ────".
 func drawDateRule(screen mauview.Screen, label string, y, width int) {
-	style := tcell.StyleDefault.Foreground(ColorStatusText)
+	drawRule(screen, label, y, width, width*dateRuleShare/100, ColorStatusText)
+}
+
+func drawRule(screen mauview.Screen, label string, y, width, ruleW int, color tcell.Color) {
+	style := tcell.StyleDefault.Foreground(color)
 	label = " " + strings.TrimSpace(label) + " "
 	lw := runewidth.StringWidth(label)
-	ruleW := min(max(width*dateRuleShare/100, lw+8), width)
+	ruleW = min(max(ruleW, lw+8), width)
 	start := (width - ruleW) / 2
 	for x := start; x < start+ruleW; x++ {
 		screen.SetContent(x, y, '─', nil, style)

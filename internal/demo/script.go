@@ -19,6 +19,7 @@ type msg struct {
 	image  string // file in the media folder
 	video  string
 	reply  int // 1-based index of the message this replies to, 0 for none
+	thread int // like reply, but as a reply in that message's thread
 	reacts map[int]string
 }
 
@@ -118,9 +119,13 @@ func chats() []*chat {
 			key: "design", network: "slack", name: "#design", people: []person{priya, sam},
 			msgs: []msg{
 				{from: 0, text: "new onboarding mockups are up 👀", ago: 2 * h, image: "desk.jpg", reacts: map[int]string{1: "🎉"}},
-				{from: 1, text: "love the colors, ship it", ago: h + 40*m, reply: 1},
+				{from: 1, text: "love the colors, ship it", ago: h + 40*m, thread: 1},
+				{from: 0, text: "one more pass on the empty state first", ago: h + 30*m, thread: 1},
+				{from: 1, text: "standup moved to 11 today", ago: h},
+				{from: you, text: "works for me", ago: 50 * m},
+				{from: 1, text: "the empty state looks great now", ago: 6 * m, thread: 1},
 			},
-			unreadAt: 1,
+			unreadAt: 5,
 			replies:  []string{"thanks!", "merging after lunch"},
 		},
 		{

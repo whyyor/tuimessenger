@@ -80,6 +80,14 @@ type MessageView struct {
 	lastMessageX      int
 	// layouts is set in bubble mode: where each message in msgBuffer sits.
 	layouts map[*messages.UIMessage]*bubbleLayout
+
+	// thread is the first message of the thread this view shows; "" for the chat itself. newSince is how far it had
+	// been read when it was opened.
+	thread   id.EventID
+	newSince time.Time
+	// threads are the lines under messages with replies, by event; rules are the labelled lines ("4 replies", "new").
+	threads map[id.EventID]*threadLine
+	rules   map[*messages.UIMessage]rule
 }
 
 func NewMessageView(parent *RoomView) *MessageView {
@@ -110,6 +118,10 @@ func (view *MessageView) SelectEvent(evtID id.EventID) (found bool) {
 	tl := room.TimelineCache.Current()
 	if tl == nil {
 		return false
+	}
+	if view.thread != "" {
+		evts := room.ThreadEvents(view.thread)
+		tl = &evts
 	}
 	chatViewOpts := chatView(room)
 	clearState := room.ClearState()
@@ -386,7 +398,7 @@ func (view *MessageView) OnMouseEvent(event mauview.MouseEvent) bool {
 	switch event.Buttons() {
 	case tcell.WheelUp:
 		if view.IsAtTop() {
-			go view.parent.parent.LoadHistory(view.parent.Room.ID)
+			view.parent.loadOlder()
 		} else {
 			view.AddScrollOffset(WheelScrollOffsetDiff)
 			return true
@@ -419,6 +431,9 @@ func (view *MessageView) OnMouseEvent(event mauview.MouseEvent) bool {
 			switch {
 			case lay.service, lay.gap && offset == 0:
 				return false
+			case lay.thread != nil && offset == lay.rows-1:
+				view.parent.OpenThread(lay.thread.root)
+				return true
 			case lay.name && offset == boolInt(lay.gap):
 				return view.handleUsernameClick(message, prevMessage)
 			}
@@ -529,7 +544,7 @@ const (
 func (view *MessageView) getIndexOffset(screen mauview.Screen, height, messageX int) (indexOffset int) {
 	indexOffset = view.TotalHeight() - view.GetScrollOffset() - height
 	// A cleared chat shows no hint: there's nothing more to load.
-	if indexOffset <= -PaddingAtTop && view.clearedAt.IsZero() {
+	if indexOffset <= -PaddingAtTop && view.clearedAt.IsZero() && view.thread == "" {
 		message := "Scroll up to load more messages."
 		switch {
 		case view.parent.Room.Paginating.Load():
@@ -587,7 +602,7 @@ func (view *MessageView) Draw(screen mauview.Screen) {
 
 	// Fill the viewport on open, but with at most maxAutoLoads pages: each can be a slow fetch from the network
 	// (Messenger waits up to 30 s), so beyond that scrolling up loads more, as the top line says.
-	if view.TotalHeight() < height && view.autoLoads < maxAutoLoads {
+	if view.thread == "" && view.TotalHeight() < height && view.autoLoads < maxAutoLoads {
 		if room := view.parent.Room; room.HasMoreHistory() && !room.Paginating.Load() {
 			view.autoLoads++
 			fillScreen(view.parent.parent, room.ID)
@@ -596,7 +611,7 @@ func (view *MessageView) Draw(screen mauview.Screen) {
 
 	if len(view.msgBuffer) == 0 {
 		text := "It's quite empty in here."
-		if view.parent.Room.Paginating.Load() {
+		if view.parent.Room.Paginating.Load() || view.thread != "" {
 			text = spinnerFrame(time.Now()) + " Loading messages…"
 		}
 		// Centred in the pane, in the date rule's grey, like the line above the oldest message.
@@ -729,8 +744,16 @@ func (view *MessageView) update(width int) {
 	clearAD := view.parent.Room.GetAccountData(store.AccountDataCleared)
 	viewAD := view.parent.Room.GetAccountData(AccountDataChatView)
 	panels := view.config.Preferences.EnablePanels
+	bare := view.config.Preferences.BareMessageView
+	bubbles := !bare && !view.config.Preferences.ClassicLayout
+	// The other layouts have nowhere to draw a thread's line, and a search shows every match where it is.
+	fold := bubbles && view.thread == "" && view.parent.search == nil
 	if timelinePtr == nil || timelinePtr == view.prevTimeline && width == view.prevWidth && clearAD == view.clearAD && viewAD == view.viewAD && panels == view.prevPanels {
 		return
+	}
+	if view.thread != "" {
+		evts := view.parent.Room.ThreadEvents(view.thread)
+		timelinePtr = &evts
 	}
 	view.prevPanels = panels
 	view.clearAD, view.viewAD = clearAD, viewAD
@@ -752,9 +775,7 @@ func (view *MessageView) update(width int) {
 		lastRowIDInPrevTimeline = prevTimeline[len(prevTimeline)-1].RowID
 	}
 	increaseScrollOffset := false
-	bare := view.config.Preferences.BareMessageView
 	fullWidth := width
-	bubbles := !bare && !view.config.Preferences.ClassicLayout
 	var layouts map[*messages.UIMessage]*bubbleLayout
 	isDM := false
 	if bubbles {
@@ -804,6 +825,46 @@ func (view *MessageView) update(width int) {
 			newScrollOffset += height
 		}
 	}
+	render := func(evt *database.Event) *messages.UIMessage {
+		if hiddenByClear(evt, cleared) || clearState.IsHidden(evt.ID) || hiddenAsDeleted(evt, chatViewOpts) {
+			return nil
+		}
+		uiMsg, _ := evt.RenderMeta.(*messages.UIMessage)
+		if uiMsg == nil || uiMsg.ReplyArrived() {
+			uiMsg = messages.ParseEvent(view.matrix, &view.config.Preferences, view.parent.Room, evt)
+			if uiMsg == nil {
+				// Not cached: a typed nil in RenderMeta isn't == nil, so the event would never be parsed again.
+				evt.RenderMeta = nil
+				return nil
+			}
+			evt.RenderMeta = uiMsg
+		}
+		return uiMsg
+	}
+	var folded map[id.EventID]bool
+	view.threads = nil
+	if fold {
+		view.threads, folded = foldThreads(timeline, view.parent.Room.OwnUserID(), render)
+	}
+	view.rules = nil
+	addRule := func(r rule, at *messages.UIMessage) {
+		msg := messages.NewDateChangeMessage(view.parent.Room, r.label)
+		msg.Timestamp = at.Timestamp
+		if view.rules == nil {
+			view.rules = map[*messages.UIMessage]rule{}
+		}
+		view.rules[msg] = r
+		appendBuffer(msg)
+	}
+	replies, newShown := 0, false
+	if view.thread != "" {
+		for _, evt := range timeline {
+			if evt.ID != view.thread && render(evt) != nil {
+				replies++
+			}
+		}
+	}
+	threadRule := replies > 0
 	var prev *messages.UIMessage
 	prevLastEventNotFound := lastRowIDInPrevTimeline != 0
 	for _, evt := range timeline {
@@ -812,19 +873,24 @@ func (view *MessageView) update(width int) {
 			startIncreasingScrollOffset = true
 			prevLastEventNotFound = true
 		}
-		if hiddenByClear(evt, cleared) || clearState.IsHidden(evt.ID) || hiddenAsDeleted(evt, chatViewOpts) {
+		uiMsg := render(evt)
+		if uiMsg == nil || folded[evt.ID] {
 			increaseScrollOffset = increaseScrollOffset || startIncreasingScrollOffset
 			continue
 		}
-		uiMsg, _ := evt.RenderMeta.(*messages.UIMessage)
-		if uiMsg == nil || uiMsg.ReplyArrived() {
-			uiMsg = messages.ParseEvent(view.matrix, &view.config.Preferences, view.parent.Room, evt)
-			if uiMsg == nil {
-				// Not cached: a typed nil in RenderMeta isn't == nil, so the event would never be parsed again.
-				evt.RenderMeta = nil
-				continue
+		if view.thread != "" && evt.ID != view.thread {
+			if threadRule {
+				threadRule = false
+				label := "1 reply"
+				if replies > 1 {
+					label = fmt.Sprintf("%d replies", replies)
+				}
+				addRule(rule{label, ColorStatusText}, uiMsg)
 			}
-			evt.RenderMeta = uiMsg
+			if !newShown && evt.Sender != view.parent.Room.OwnUserID() && evt.Timestamp.After(view.newSince) {
+				newShown = true
+				addRule(rule{"new", ColorPillPink}, uiMsg)
+			}
 		}
 		if !uiMsg.SameDate(prev) {
 			dateChange := messages.NewDateChangeMessage(view.parent.Room, fmt.Sprintf("Date changed to %s", uiMsg.FormatDate()))

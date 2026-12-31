@@ -111,6 +111,8 @@ type MarkReadParams struct {
 	RoomID      id.RoomID         `json:"room_id"`
 	EventID     id.EventID        `json:"event_id"`
 	ReceiptType event.ReceiptType `json:"receipt_type"`
+	// Set to mark only this thread read (its first message), leaving the chat as it is.
+	ThreadID id.EventID `json:"thread_id,omitempty"`
 }
 
 type SetTypingParams struct {

@@ -21,6 +21,7 @@ type layoutKey struct {
 	prev         *messages.UIMessage
 	meta         string
 	reactions    string
+	thread       *threadLine
 }
 
 // cachedLayout is one message's cache entry: its small print, and its layout with what it was made from.
@@ -58,7 +59,7 @@ func (view *MessageView) layoutBubbleCached(msg *messages.UIMessage, width int, 
 	key := layoutKey{
 		width: width, gen: msg.BufferGen(), isDM: isDM, afterService: afterService, panels: view.panels(),
 		selected: msg.IsSelected, prev: prev, meta: view.metaCached(&c.meta, msg, now),
-		reactions: messages.FormatReactions(msg.Event.Reactions),
+		reactions: messages.FormatReactions(msg.Event.Reactions), thread: view.threads[msg.ID],
 	}
 	if c.lay == nil || c.key != key {
 		c.key, c.lay = key, view.layoutBubbleMeta(msg, width, isDM, prev, afterService, &key.meta)

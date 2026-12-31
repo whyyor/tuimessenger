@@ -82,6 +82,9 @@ func seedRoom(ctx context.Context, r *room, owner id.UserID, mediaDir string, no
 		if m.reply > 0 && m.reply <= len(ids) {
 			content.RelatesTo = (&event.RelatesTo{}).SetReplyTo(ids[m.reply-1])
 		}
+		if m.thread > 0 && m.thread <= len(ids) {
+			content.RelatesTo = (&event.RelatesTo{}).SetThread(ids[m.thread-1], ids[len(ids)-1])
+		}
 		resp, err := sender.SendMessage(ctx, r.id, event.EventMessage, &event.Content{Parsed: content}, &bridgev2.MatrixSendExtra{Timestamp: at})
 		if err != nil {
 			return err

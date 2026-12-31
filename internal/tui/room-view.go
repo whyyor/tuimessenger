@@ -47,7 +47,8 @@ import (
 
 type RoomView struct {
 	topic    *mauview.TextView
-	content  *MessageView
+	content  *MessageView // the chat's messages; MessageView() is what's on screen
+	thread   *openThread  // the thread open in the chat's place, nil for the chat
 	status   *mauview.TextField
 	userList *MemberList
 	input    *mauview.InputArea
@@ -72,6 +73,7 @@ type RoomView struct {
 	ulScreen     *mauview.ProxyScreen
 
 	userListLoaded bool
+	placeholder    string
 	hasTopic       bool
 	topicName      string
 	topicDesc      string
@@ -126,7 +128,6 @@ func NewRoomView(parent *MainView, room *store.RoomStore) *RoomView {
 	view.input.
 		SetTextColor(tcell.ColorDefault).
 		SetBackgroundColor(tcell.ColorDefault).
-		SetPlaceholder("Send a message...").
 		SetPlaceholderTextColor(tcell.ColorGray).
 		SetTabCompleteFunc(view.InputTabComplete).
 		// These fire only when the cursor could not move, so multi-line drafts
@@ -137,6 +138,9 @@ func NewRoomView(parent *MainView, room *store.RoomStore) *RoomView {
 		SetPressKeyDownAtEndFunc(func() {
 			view.parent.SwitchRoom(view.parent.roomList.Next())
 		})
+
+	view.placeholder = "Send a message..."
+	view.syncPlaceholder()
 
 	view.SetInputChangedFunc(parent.InputChanged)
 
@@ -252,6 +256,17 @@ func (view *RoomView) OnSelect(message *messages.UIMessage) {
 	}
 	switch view.selectReason {
 	case SelectReply:
+		if view.threadsOnly() && view.selectContent == "" {
+			if view.thread != nil {
+				break // everything typed here already answers the thread
+			}
+			root := view.threadOf(message)
+			if root == "" {
+				root = message.ID
+			}
+			view.OpenThread(root)
+			return
+		}
 		view.startReply(message)
 		if len(view.selectContent) > 0 {
 			go view.SendMessage(event.MsgText, view.selectContent)
@@ -392,6 +407,9 @@ func (view *RoomView) Draw(screen mauview.Screen) {
 	if view.hasTopic {
 		topicBarHeight = TopicBarHeight
 	}
+	if view.thread != nil {
+		topicBarHeight = threadHeaderHeight
+	}
 	// The composer is a padded box: a blank row above and below the input,
 	// with an accent line running down the left of the whole box.
 	composerHeight := inputHeight + 2
@@ -448,15 +466,18 @@ func (view *RoomView) Draw(screen mauview.Screen) {
 	}
 
 	// Draw everything
-	if topicBarHeight > 0 {
+	content := view.MessageView()
+	if view.thread != nil {
+		view.drawThreadHeader(screen, width)
+	} else if topicBarHeight > 0 {
 		view.topic.Draw(view.topicScreen)
 	}
-	view.content.Draw(view.contentScreen)
+	content.Draw(view.contentScreen)
 	if view.picker != nil && view.picker.insert {
 		// Ctrl+e: just above the composer, lined up with its bar.
 		view.picker.Draw(view.contentScreen, 0, contentHeight, -1)
 	} else if view.picker != nil {
-		mv := view.content
+		mv := content
 		view.picker.Draw(view.contentScreen, mv.lastMessageX, mv.selTop, mv.selBottom)
 	}
 	if view.info != nil {
@@ -475,6 +496,9 @@ func (view *RoomView) Draw(screen mauview.Screen) {
 	barStyle := tcell.StyleDefault.Foreground(ColorComposerBar)
 	for y := padTop; y < composerTop+composerHeight; y++ {
 		screen.SetContent(1, y, '│', nil, barStyle)
+	}
+	if view.thread != nil {
+		view.drawAlsoSend(screen, inputOffsetX, composerTop+composerHeight-1, width-inputOffsetX-1)
 	}
 	if !hideUserList {
 		view.userList.Draw(view.ulScreen)
@@ -553,13 +577,15 @@ func (view *RoomView) OnKeyEvent(event mauview.KeyEvent) bool {
 		}
 		if view.editing != nil || view.replying != nil || view.selecting {
 			view.ClearAllContext()
+		} else if view.thread != nil {
+			view.CloseThread()
 		} else {
 			view.parent.CloseCurrentRoom()
 		}
 		return true
 	case "scroll_up":
 		if msgView.IsAtTop() {
-			go view.parent.LoadHistory(view.Room.ID)
+			view.loadOlder()
 		}
 		msgView.AddScrollOffset(+msgView.Height() / 2)
 		return true
@@ -717,7 +743,12 @@ func (view *RoomView) OnMouseEvent(event mauview.MouseEvent) bool {
 	x, y := event.Position()
 	switch {
 	case insideScreen(view.contentScreen, x, y):
-		return view.content.OnMouseEvent(view.contentScreen.OffsetMouseEvent(event))
+		return view.MessageView().OnMouseEvent(view.contentScreen.OffsetMouseEvent(event))
+	case view.thread != nil && insideScreen(view.topicScreen, x, y):
+		if event.Buttons() == tcell.Button1 && !event.HasMotion() {
+			view.CloseThread()
+		}
+		return true
 	case insideScreen(view.topicScreen, x, y):
 		return view.topic.OnMouseEvent(view.topicScreen.OffsetMouseEvent(event))
 	case insideScreen(view.inputScreen, x, y):
@@ -888,7 +919,7 @@ func (view *RoomView) SelectPrevious() {
 		view.Room.HasMoreHistory() && !view.Room.Paginating.Load() {
 		// At the oldest loaded message: fetch older history so the next
 		// press keeps going up instead of stopping.
-		go view.parent.LoadHistory(view.Room.ID)
+		view.loadOlder()
 	}
 }
 
@@ -1137,7 +1168,7 @@ func (view *RoomView) InputSubmit(text string) {
 		if !view.config.Preferences.DisableEmojis {
 			text = emoji.Replace(text)
 		}
-		go view.SendMessage(event.MsgText, text)
+		view.sendMessage(text)
 	}
 	view.editMoveText = ""
 	view.SetInputText("")
@@ -1218,23 +1249,36 @@ func (view *RoomView) SendReaction(eventID id.EventID, reaction string) id.Event
 }
 
 func (view *RoomView) SendMessage(msgtype event.MessageType, text string) {
-	defer debug.Recover()
-	var relatesTo *event.RelatesTo
-	if view.replying != nil {
-		relatesTo = (&event.RelatesTo{}).SetReplyTo(view.replying.ID)
-		view.replying = nil
-	} else if view.editing != nil {
+	view.sendAs(text, view.takeRelation())
+}
+
+// sendMessage sends in the background. What the message answers is decided now: Escape right after Enter leaves the
+// thread before the message is on its way.
+func (view *RoomView) sendMessage(text string) {
+	to := view.takeRelation()
+	go view.sendAs(text, to)
+}
+
+// takeRelation is takeReply, or the message being edited.
+func (view *RoomView) takeRelation() sendTo {
+	if view.replying == nil && view.editing != nil {
 		// The backend wraps the text into m.new_content for replace relations.
-		relatesTo = &event.RelatesTo{Type: event.RelReplace, EventID: view.editing.ID}
+		to := sendTo{relatesTo: &event.RelatesTo{Type: event.RelReplace, EventID: view.editing.ID}}
 		view.editing = nil
 		view.editMoveText = ""
+		return to
 	}
+	return view.takeReply()
+}
+
+func (view *RoomView) sendAs(text string, to sendTo) {
+	defer debug.Recover()
 	err := view.parent.matrix.SendMessage(context.TODO(), &jsoncmd.SendMessageParams{
 		RoomID:      view.Room.ID,
 		BaseContent: nil,
-		Extra:       nil,
+		Extra:       to.extra,
 		Text:        text,
-		RelatesTo:   relatesTo,
+		RelatesTo:   to.relatesTo,
 		Mentions:    nil,
 		URLPreviews: nil,
 	})
@@ -1258,7 +1302,11 @@ func (view *RoomView) SendMessageHTML(msgtype event.MessageType, text, html stri
 	//view.addLocalEcho(evt)
 }
 
+// MessageView is the messages on screen: the open thread's, or the chat's.
 func (view *RoomView) MessageView() *MessageView {
+	if view.thread != nil {
+		return view.thread.content
+	}
 	return view.content
 }
 
@@ -1289,7 +1337,8 @@ func (view *RoomView) Update(meta *database.Room) {
 	view.topicName = ptr.Val(meta.Name)
 	view.topicDesc = topicStr
 	if meta.EncryptionEvent != nil && meta.EncryptionEvent.Algorithm == id.AlgorithmMegolmV1 {
-		view.input.SetPlaceholder("Send an encrypted message...")
+		view.placeholder = "Send an encrypted message..."
+		view.syncPlaceholder()
 	}
 	if !view.userListLoaded && view.Room.FullMembersLoaded.Load() {
 		go func() {

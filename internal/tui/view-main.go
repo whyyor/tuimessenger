@@ -323,6 +323,12 @@ func (view *MainView) MarkRead(roomView *RoomView) {
 			return // peeking leaves the chat exactly as unread as it was
 		}
 		ClearNotifications(roomView.Room.ID)
+		if roomView.thread != nil {
+			roomView.markThreadRead(mode)
+			if roomView.chatUnseen() {
+				return
+			}
+		}
 		req := roomView.Room.GetMarkAsReadParams()
 		if req != nil && mode == readLocal {
 			// /seen off: no receipt at all, so a later Ctrl+m can still bridge one.
@@ -347,7 +353,9 @@ func (view *MainView) MarkRead(roomView *RoomView) {
 }
 
 func (view *MainView) InputChanged(roomView *RoomView, text string) {
-	drafts.set(roomView.Room.ID, roomView.draftOf(text))
+	if !roomView.restoring {
+		drafts.set(roomView.draftKey(), roomView.draftOf(text))
+	}
 	// Typing stays hidden unless this chat opted in (/typing on); a restored draft isn't typing.
 	if roomView.restoring || !chatPrivacy(roomView.Room).Typing {
 		return
@@ -470,6 +478,10 @@ func (view *MainView) OnKeyEvent(event mauview.KeyEvent) bool {
 
 	if view.modal != nil {
 		return view.modal.OnKeyEvent(event)
+	}
+
+	if view.currentRoom.onThreadKey(event) {
+		return true
 	}
 
 	switch view.mainAction(event) {

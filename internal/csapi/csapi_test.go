@@ -465,6 +465,29 @@ func TestReceiptsAndSettings(t *testing.T) {
 	}
 }
 
+// Reading a thread goes to the network with the thread it's about, and doesn't move your place in the chat.
+func TestThreadReceipt(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	first, _ := e.cli.FullSyncRequest(ctx, mautrix.ReqSync{})
+	root := e.ghostSays(t, "question")
+	reply := e.ghostSays(t, "answer")
+	if err := e.cli.SendReceipt(ctx, e.roomID, reply, event.ReceiptTypeRead, map[string]id.EventID{"thread_id": root}); err != nil {
+		t.Fatal(err)
+	}
+	receipt := e.bridges.waitQueued(t, event.EphemeralEventReceipt).Content.AsReceipt()
+	if got := (*receipt)[reply][event.ReceiptTypeRead]; len(got) != 1 || got[e.cli.UserID].ThreadID != root {
+		t.Errorf("forwarded: %+v", *receipt)
+	}
+	next, err := e.cli.FullSyncRequest(ctx, mautrix.ReqSync{Since: first.NextBatch, Timeout: 1000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if evts := next.Rooms.Join[e.roomID].Ephemeral.Events; len(evts) != 0 {
+		t.Errorf("the chat's own read position moved: %+v", evts)
+	}
+}
+
 func TestHistoryFromNetwork(t *testing.T) {
 	e := setup(t)
 	ctx := context.Background()

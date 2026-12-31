@@ -43,6 +43,12 @@ func (view *RoomView) onVisualKey(action string) bool {
 	case "select_next":
 		view.SelectNext()
 	case "confirm":
+		if view.thread == nil && view.selectReason == SelectReply && view.selectContent == "" {
+			if root := view.threadOf(selected); root != "" {
+				view.OpenThread(root)
+				return true
+			}
+		}
 		view.OnSelect(selected)
 	case "range":
 		msgView.ToggleAnchor()

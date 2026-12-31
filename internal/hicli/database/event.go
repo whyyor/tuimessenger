@@ -662,6 +662,8 @@ func (e *Event) Scan(row dbutil.Scannable) (*Event, error) {
 var relatesToPath = exgjson.Path("m.relates_to", "event_id")
 var relationTypePath = exgjson.Path("m.relates_to", "rel_type")
 var replyToPath = exgjson.Path("m.relates_to", "m.in_reply_to", "event_id")
+var fallingBackPath = exgjson.Path("m.relates_to", "is_falling_back")
+var broadcastPath = exgjson.Path("com.beeper.broadcast_outside_thread")
 var replyToRoomPath = exgjson.Path("m.relates_to", "m.in_reply_to", "com.beeper.cross_room_id")
 
 func getRelatesToFromEvent(evt *event.Event) (id.EventID, event.RelationType) {
@@ -690,16 +692,38 @@ func getMegolmSessionID(evt *event.Event) id.SessionID {
 	return ""
 }
 
+// GetReplyTo is the message this one quotes. A thread reply names the message before it for apps without threads
+// (is_falling_back); that isn't a quote.
 func (e *Event) GetReplyTo() id.EventID {
 	content := e.Content
 	if e.Decrypted != nil {
 		content = e.Decrypted
+	}
+	if e.RelationType == event.RelThread && gjson.GetBytes(content, fallingBackPath).Bool() {
+		return ""
 	}
 	result := gjson.GetBytes(content, replyToPath)
 	if result.Type == gjson.String {
 		return id.EventID(result.Str)
 	}
 	return ""
+}
+
+// ThreadRoot is the first message of the thread this one is a reply in, or "".
+func (e *Event) ThreadRoot() id.EventID {
+	if e.RelationType == event.RelThread && e.RelatesTo != e.ID {
+		return e.RelatesTo
+	}
+	return ""
+}
+
+// AlsoInChat reports whether a thread reply was also sent to the chat itself (Slack's "also send to channel").
+func (e *Event) AlsoInChat() bool {
+	content := e.Content
+	if e.Decrypted != nil {
+		content = e.Decrypted
+	}
+	return gjson.GetBytes(content, broadcastPath).Bool()
 }
 
 // GetReplyToRoom is the room of the replied-to message when it lives elsewhere, e.g. WhatsApp's "reply privately".

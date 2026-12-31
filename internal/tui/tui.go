@@ -128,6 +128,7 @@ func New() *App {
 func (ui *App) Run() {
 	ui.Config.LoadAll()
 	drafts.use(ui.Config.Dir)
+	threadSeen.use(ui.Config.Dir)
 	// tuimessenger.yaml (yours, in dotfiles) wins over terminal.yaml.
 	if problems := applyStyleFile(ui.Config); len(problems) > 0 {
 		toasts.Show(toastWarning, styleFileName+": "+strings.Join(problems, "; "))

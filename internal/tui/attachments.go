@@ -120,11 +120,9 @@ func (view *RoomView) SendAttachments(caption string) {
 	if len(items) == 0 {
 		return
 	}
-	var relatesTo *event.RelatesTo
-	if view.replying != nil {
-		relatesTo = (&event.RelatesTo{}).SetReplyTo(view.replying.ID)
-		view.replying = nil
-	}
+	// In a thread every file is a reply; otherwise only the first carries it.
+	rest := view.threadRelation()
+	first := view.takeReply()
 	if caption != "" && !view.config.Preferences.DisableEmojis {
 		caption = emoji.Replace(caption)
 	}
@@ -135,17 +133,17 @@ func (view *RoomView) SendAttachments(caption string) {
 		// carry a caption, so with only stickers it follows as text.
 		captionOn := slices.IndexFunc(items, func(a pendingFile) bool { return a.sticker == nil })
 		for i, a := range items {
-			var rel *event.RelatesTo
+			to := rest
 			if i == 0 {
-				rel = relatesTo
+				to = first
 			}
 			switch {
 			case a.sticker != nil:
-				sendSticker(view, a.sticker, rel)
+				sendSticker(view, a.sticker, to.relatesTo)
 			case i == captionOn:
-				sendFile(view, a.path, caption, rel)
+				sendFile(view, a.path, caption, to)
 			default:
-				sendFile(view, a.path, "", rel)
+				sendFile(view, a.path, "", to)
 			}
 		}
 		if captionOn == -1 && caption != "" {

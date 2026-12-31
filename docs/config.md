@@ -313,6 +313,7 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 | `emoji` | `Ctrl+e` | Emoji picker |
 | `mark_read` | `Ctrl+^` | Mark the chat seen (sends blue ticks) |
 | `clear` | `Escape` | Cancel reply, edit or attachments, then close the chat |
+| `also_send` | `Ctrl+o` | In a thread: also send the reply to the chat |
 | `scroll_up` | `Ctrl+u`, `PageUp` | Scroll up half a page (loads older messages at the top) |
 | `scroll_down` | `Ctrl+d`, `Ctrl+n`, `PageDown` | Scroll down half a page |
 
@@ -322,7 +323,7 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 |---|---|---|
 | `select_prev` | `Up`, `k` | Select the previous message |
 | `select_next` | `Down`, `j` | Select the next message |
-| `confirm` | `Enter`, `l` | Do what visual mode was opened for (reply by default) |
+| `confirm` | `Enter`, `l` | Open its thread, else do what visual mode was opened for (reply by default) |
 | `open` | `Space` | View, play or open the message (image, GIF, voice, video, file, link) |
 | `reply` | `r` | Reply to it |
 | `react` | `+` | React with any emoji |
