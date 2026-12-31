@@ -424,23 +424,9 @@ func (msg *FileMessage) CalculateBuffer(prefs config.UserPreferences, width int,
 	// per image, and the bubble preview would fight the full-size one.
 	if (len(msg.kittyPNG) > 0 || kittyTransmitted(msg.URL.String())) && !uiMsg.IsReplyBubble && kittyUsable(prefs.ImageProtocol) {
 		limitCols, maxRows := msg.imageLimits()
-		maxCols := min(width-2, limitCols)
-		cols := maxCols
-		// A cell is roughly twice as tall as wide.
-		rows := (img.Height*cols + img.Width) / (img.Width * 2)
-		if rows > maxRows {
-			rows = maxRows
-			cols = rows * 2 * img.Width / img.Height
-			if cols > maxCols {
-				cols = maxCols
-			}
-		}
-		if rows < 1 {
-			rows = 1
-		}
-		if cols < 1 {
-			cols = 1
-		}
+		// The box has the picture's own shape in this terminal's cells: in a taller one it'd be centred, with gaps.
+		cellW, cellH := cellSize()
+		cols, rows := FitCells(img.Width, img.Height, max(min(width-2, limitCols), 1), maxRows, cellW, cellH)
 		msg.kittyCols = cols
 		msg.kittyRows = rows
 		msg.buffer = nil
