@@ -36,6 +36,7 @@ var Actions = map[string][]Action{
 		{"emoji", "Emoji picker"},
 		{"mark_read", "Mark the chat seen (sends blue ticks)"},
 		{"clear", "Cancel reply, edit or attachments, then close the chat"},
+		{"switch_pane", "Move between the chat and the thread open beside it"},
 		{"also_send", "In a thread: also send the reply to the chat"},
 		{"scroll_up", "Scroll up half a page (loads older messages at the top)"},
 		{"scroll_down", "Scroll down half a page"},

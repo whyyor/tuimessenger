@@ -47,8 +47,12 @@ import (
 
 type RoomView struct {
 	topic    *mauview.TextView
-	content  *MessageView // the chat's messages; MessageView() is what's on screen
-	thread   *openThread  // the thread open in the chat's place, nil for the chat
+	content  *MessageView // the chat's messages; MessageView() is where you're typing
+	thread   *openThread  // the thread you're typing in, nil for the chat
+	side     *openThread  // the thread that's open, whether or not you're typing in it
+	split    bool         // both are on screen, side by side
+	chatPane *mauview.ProxyScreen
+	sidePane *mauview.ProxyScreen
 	status   *mauview.TextField
 	userList *MemberList
 	input    *mauview.InputArea
@@ -381,7 +385,23 @@ func (view *RoomView) Draw(screen mauview.Screen) {
 	if width <= 0 || height <= 0 {
 		return
 	}
+	view.layoutPanes(screen, width, height)
+	if !view.split {
+		view.drawPane(screen)
+		return
+	}
+	drawPaneDivider(screen, view.sidePane.OffsetX-1, height)
+	active, other := view.chatPane, view.sidePane
+	if view.thread != nil {
+		active, other = other, active
+	}
+	view.drawIdlePane(other)
+	view.drawPane(active)
+}
 
+// drawPane draws the chat or the thread, whichever you're typing in.
+func (view *RoomView) drawPane(screen mauview.Screen) {
+	width, height := screen.Size()
 	if view.prevScreen != screen {
 		view.topicScreen.Parent = screen
 		view.contentScreen.Parent = screen
@@ -498,7 +518,7 @@ func (view *RoomView) Draw(screen mauview.Screen) {
 		screen.SetContent(1, y, '│', nil, barStyle)
 	}
 	if view.thread != nil {
-		view.drawAlsoSend(screen, inputOffsetX, composerTop+composerHeight-1, width-inputOffsetX-1)
+		view.drawAlsoSend(screen, view.thread, inputOffsetX, composerTop+composerHeight-1, width-inputOffsetX-1)
 	}
 	if !hideUserList {
 		view.userList.Draw(view.ulScreen)
@@ -507,7 +527,7 @@ func (view *RoomView) Draw(screen mauview.Screen) {
 
 // shouldHideUserList: the member list is off until Ctrl+b turns it on.
 func (view *RoomView) shouldHideUserList() bool {
-	return !view.config.Preferences.ShowUserList
+	return !view.config.Preferences.ShowUserList || view.split
 }
 
 func (view *RoomView) ClearAllContext() {
@@ -577,7 +597,7 @@ func (view *RoomView) OnKeyEvent(event mauview.KeyEvent) bool {
 		}
 		if view.editing != nil || view.replying != nil || view.selecting {
 			view.ClearAllContext()
-		} else if view.thread != nil {
+		} else if view.side != nil && (view.thread != nil || view.split) {
 			view.CloseThread()
 		} else {
 			view.parent.CloseCurrentRoom()
@@ -585,9 +605,12 @@ func (view *RoomView) OnKeyEvent(event mauview.KeyEvent) bool {
 		return true
 	case "scroll_up":
 		if msgView.IsAtTop() {
-			view.loadOlder()
+			view.loadOlder(msgView)
 		}
 		msgView.AddScrollOffset(+msgView.Height() / 2)
+		return true
+	case "switch_pane":
+		view.switchPane()
 		return true
 	case "scroll_down":
 		msgView.AddScrollOffset(-msgView.Height() / 2)
@@ -736,9 +759,15 @@ func (view *RoomView) OnMouseEvent(event mauview.MouseEvent) bool {
 	if view.picker != nil {
 		if event.Buttons() == tcell.Button1 && !event.HasMotion() {
 			x, y := event.Position()
-			view.picker.OnMouseEvent(x-view.contentScreen.OffsetX, y-view.contentScreen.OffsetY)
+			view.picker.OnMouseEvent(x-view.paneX()-view.contentScreen.OffsetX, y-view.contentScreen.OffsetY)
 		}
 		return true
+	}
+	if view.split {
+		var done bool
+		if event, done = view.paneMouse(event); done {
+			return true
+		}
 	}
 	x, y := event.Position()
 	switch {
@@ -919,7 +948,7 @@ func (view *RoomView) SelectPrevious() {
 		view.Room.HasMoreHistory() && !view.Room.Paginating.Load() {
 		// At the oldest loaded message: fetch older history so the next
 		// press keeps going up instead of stopping.
-		view.loadOlder()
+		view.loadOlder(view.MessageView())
 	}
 }
 

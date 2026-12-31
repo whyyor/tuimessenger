@@ -77,6 +77,9 @@ func (view *MessageView) layoutFlat(msg *messages.UIMessage, width int, prev *me
 	if lay.own {
 		metaW += tickWidth + boolInt(metaW > 0)
 	}
+	if lay.offer = view.offersReply(msg) && !first; lay.offer {
+		metaW += runewidth.StringWidth(replyButton) + 2*boolInt(metaW > 0)
+	}
 	if metaW > 0 {
 		_, last := msg.Measure(inner)
 		lay.metaX = lay.x + last + 2
@@ -112,6 +115,9 @@ func (view *MessageView) drawFlat(screen mauview.Screen, msg *messages.UIMessage
 		if timeW > 0 {
 			widget.WriteLine(screen, mauview.AlignLeft, lay.time, lay.x+runewidth.StringWidth(name)+2, row, timeW, dim)
 		}
+		if x := lay.x + runewidth.StringWidth(name) + 2 + timeW + 2*boolInt(timeW > 0); view.offersReply(msg) && x+runewidth.StringWidth(replyButton) <= width {
+			lay.drawReplyButton(screen, x, row, top, tcell.StyleDefault.Foreground(ColorComposerBar).Bold(true))
+		}
 		row++
 	}
 	h := msg.Height()
@@ -128,6 +134,14 @@ func (view *MessageView) drawFlat(screen mauview.Screen, msg *messages.UIMessage
 	if lay.own {
 		tick, color := view.tickFor(msg, lay)
 		widget.WriteLine(screen, mauview.AlignLeft, tick, metaX, metaY, tickWidth, dim.Foreground(color))
+		metaX += tickWidth + 1
+	}
+	if lay.offer {
+		x := metaX
+		if x > lay.metaX {
+			x++
+		}
+		lay.drawReplyButton(screen, x, metaY, top, tcell.StyleDefault.Foreground(ColorComposerBar).Bold(true))
 	}
 	if lay.thread != nil {
 		lay.thread.draw(screen, lay.x, lay.x+lay.inner, row+total, false, view.config.Preferences.TimestampStyle, time.Now())

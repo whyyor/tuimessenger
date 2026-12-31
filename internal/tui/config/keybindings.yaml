@@ -80,4 +80,5 @@ room:
     'PageUp': scroll_up
     'PageDown': scroll_down
     'Ctrl+o': also_send
+    'Alt+t': switch_pane
     'Enter': send

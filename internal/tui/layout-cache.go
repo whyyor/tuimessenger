@@ -19,6 +19,7 @@ type layoutKey struct {
 	afterService bool
 	panels       bool
 	selected     bool
+	offer        bool
 	prev         *messages.UIMessage
 	meta         string
 	reactions    string
@@ -59,7 +60,7 @@ func (view *MessageView) layoutBubbleCached(msg *messages.UIMessage, width int, 
 	}
 	key := layoutKey{
 		width: width, gen: msg.BufferGen(), isDM: isDM, flat: view.flat, afterService: afterService, panels: view.panels(),
-		selected: msg.IsSelected, prev: prev, meta: view.metaCached(&c.meta, msg, now),
+		selected: msg.IsSelected, offer: view.offersReply(msg), prev: prev, meta: view.metaCached(&c.meta, msg, now),
 		reactions: messages.FormatReactions(msg.Event.Reactions), thread: view.threads[msg.ID],
 	}
 	if c.lay == nil || c.key != key {

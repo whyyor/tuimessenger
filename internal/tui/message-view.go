@@ -88,6 +88,8 @@ type MessageView struct {
 	newSince time.Time
 	// flat is set for groups and channels (see flat.go), as of the last layout.
 	flat bool
+	// focusing is set while a click also moves the keyboard here: it doesn't select what it's on.
+	focusing bool
 	// threads are the lines under messages with replies, by event; rules are the labelled lines ("4 replies", "new").
 	threads map[id.EventID]*threadLine
 	rules   map[*messages.UIMessage]rule
@@ -351,7 +353,9 @@ func (view *MessageView) handleMessageClick(message *messages.UIMessage, mod tce
 	//	// No need to re-render
 	//	return false
 	//}
-	view.parent.ClickSelect(message)
+	if !view.focusing {
+		view.parent.ClickSelect(message)
+	}
 	return true
 }
 
@@ -432,7 +436,7 @@ func (view *MessageView) OnMouseEvent(event mauview.MouseEvent) bool {
 	switch event.Buttons() {
 	case tcell.WheelUp:
 		if view.IsAtTop() {
-			view.parent.loadOlder()
+			view.parent.loadOlder(view)
 		} else {
 			view.AddScrollOffset(WheelScrollOffsetDiff)
 			return true
@@ -463,13 +467,16 @@ func (view *MessageView) OnMouseEvent(event mauview.MouseEvent) bool {
 
 		if lay != nil {
 			switch {
+			case lay.reply.has(x, offset):
+				view.parent.ReplyTo(message)
+				return true
 			case lay.service, lay.gap && offset == 0:
 				return false
 			case lay.thread != nil && offset == lay.rows-1:
 				view.parent.OpenThread(lay.thread.root)
 				return true
 			case lay.name && offset == boolInt(lay.gap):
-				return view.handleUsernameClick(message, prevMessage)
+				return !view.focusing && view.handleUsernameClick(message, prevMessage)
 			}
 			if view.clickLink(message, x-lay.x, offset-boolInt(lay.gap)-boolInt(lay.name), lay.inner) {
 				return true
@@ -787,7 +794,7 @@ func (view *MessageView) update(width int) {
 	bare := view.config.Preferences.BareMessageView
 	bubbles := !bare && !view.config.Preferences.ClassicLayout
 	// The other layouts have nowhere to draw a thread's line, and a search shows every match where it is.
-	fold := bubbles && view.thread == "" && view.parent.search == nil
+	fold := bubbles && view.thread == "" && (view.parent.search == nil || view.parent.thread != nil)
 	if timelinePtr == nil || timelinePtr == view.prevTimeline && width == view.prevWidth && clearAD == view.clearAD && viewAD == view.viewAD && panels == view.prevPanels {
 		return
 	}

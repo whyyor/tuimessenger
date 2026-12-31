@@ -24,7 +24,7 @@ import (
 // threadHeaderHeight is the title row and the blank row under it.
 const threadHeaderHeight = 2
 
-// openThread is the thread shown in the chat's place.
+// openThread is a thread shown beside the chat, or in its place in a narrow window.
 type openThread struct {
 	root    id.EventID
 	content *MessageView
@@ -52,22 +52,31 @@ func (view *RoomView) threadOf(msg *messages.UIMessage) id.EventID {
 	return ""
 }
 
-// OpenThread shows a thread in the chat's place, with a message box of its own.
+// OpenThread shows a thread beside the chat (in its place in a narrow window), and moves to its message box.
 func (view *RoomView) OpenThread(root id.EventID) {
 	if root == "" || strings.HasPrefix(string(root), "~") || view.thread != nil && view.thread.root == root {
 		return // "~": still being sent, so there's nothing to reply to yet
 	}
+	if view.side != nil && view.side.root == root {
+		view.focusThread()
+		return
+	}
 	content := NewMessageView(view)
 	content.thread = root
 	content.newSince = threadSeen.at(root)
-	view.swapComposer(&openThread{root: root, content: content, opened: time.Now()})
+	view.side = &openThread{root: root, content: content, opened: time.Now()}
+	view.swapComposer(view.side)
 	go view.loadThread(root)
 	view.parent.MarkRead(view)
 }
 
 // CloseThread goes back to the chat, where you left it.
 func (view *RoomView) CloseThread() {
-	view.swapComposer(nil)
+	view.side, view.split = nil, false // the next redraw is too late: marking read looks at both
+	if view.thread != nil {
+		view.swapComposer(nil)
+	}
+	RequestRepaint()
 	view.parent.MarkRead(view)
 }
 
@@ -89,10 +98,12 @@ func (view *RoomView) swapComposer(to *openThread) {
 	RequestRepaint()
 }
 
+const threadPlaceholder = "Reply in thread…"
+
 func (view *RoomView) syncPlaceholder() {
 	text := view.placeholder
 	if view.thread != nil {
-		text = "Reply in thread…"
+		text = threadPlaceholder
 	}
 	view.input.SetPlaceholder(text)
 }
@@ -100,9 +111,13 @@ func (view *RoomView) syncPlaceholder() {
 // draftKey is where this message box's draft is kept: the chat's, or the open thread's own.
 func (view *RoomView) draftKey() id.RoomID {
 	if view.thread != nil {
-		return view.Room.ID + "/" + id.RoomID(view.thread.root)
+		return view.threadDraftKey(view.thread)
 	}
 	return view.Room.ID
+}
+
+func (view *RoomView) threadDraftKey(t *openThread) id.RoomID {
+	return view.Room.ID + "/" + id.RoomID(t.root)
 }
 
 const threadLoadTimeout = 30 * time.Second
@@ -156,15 +171,19 @@ func (view *RoomView) selectInThread(evt *database.Event) bool {
 }
 
 // loadOlder loads older messages of the chat; a thread is loaded whole when it's opened.
-func (view *RoomView) loadOlder() {
-	if view.thread == nil {
+func (view *RoomView) loadOlder(content *MessageView) {
+	if content.thread == "" {
 		go view.parent.LoadHistory(view.Room.ID)
 	}
 }
 
 // markThreadRead records the open thread as read, and tells the network if mode allows it.
 func (view *RoomView) markThreadRead(mode readMode) {
-	root := view.thread.root
+	side := view.side
+	if side == nil {
+		return
+	}
+	root := side.root
 	evts := view.Room.ThreadEvents(root)
 	var last *database.Event
 	for _, evt := range slices.Backward(evts) {
@@ -189,11 +208,11 @@ func (view *RoomView) markThreadRead(mode readMode) {
 	}()
 }
 
-// chatUnseen reports whether something came in outside the open thread since you opened it: the chat isn't on screen,
-// so it must stay unread.
+// chatUnseen reports whether something came in outside the open thread since you opened it while the chat isn't on
+// screen, so it must stay unread.
 func (view *RoomView) chatUnseen() bool {
 	timeline := view.Room.TimelineCache.Current()
-	if view.thread == nil || timeline == nil {
+	if view.thread == nil || view.split || timeline == nil {
 		return false
 	}
 	for _, evt := range slices.Backward(*timeline) {
@@ -295,9 +314,9 @@ func (view *RoomView) drawThreadHeader(screen mauview.Screen, width int) {
 }
 
 // drawAlsoSend draws "○ also send to #channel  ctrl+o" under the message box.
-func (view *RoomView) drawAlsoSend(screen mauview.Screen, x, y, width int) {
+func (view *RoomView) drawAlsoSend(screen mauview.Screen, t *openThread, x, y, width int) {
 	style, mark := tcell.StyleDefault.Foreground(ColorStatusText), "○"
-	if view.thread.alsoSend {
+	if t.alsoSend {
 		style, mark = tcell.StyleDefault.Foreground(ColorComposerBar), "●"
 	}
 	name := view.chatName()

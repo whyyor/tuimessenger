@@ -398,6 +398,9 @@ func TestMarkThreadRead(t *testing.T) {
 	if !view.chatUnseen() {
 		t.Error("a message in the chat isn't seen while a thread covers it")
 	}
+	if view.split = true; view.chatUnseen() {
+		t.Error("it is seen when the thread is beside the chat")
+	}
 }
 
 func TestThreadSeenSurvivesARestart(t *testing.T) {

@@ -313,17 +313,31 @@ func (view *MainView) BumpFocus(roomView *RoomView) {
 	}
 }
 
+// markLocally is replaced in tests.
+var markLocally = func(view *MainView, room *store.RoomStore, req *jsoncmd.MarkReadParams) {
+	go view.markSeenLocally(room, req)
+}
+
 func (view *MainView) MarkRead(roomView *RoomView) {
 	if view.browsing {
 		return
 	}
-	if roomView != nil && roomView == view.currentRoom && roomView.MessageView().GetScrollOffset() == 0 {
+	if roomView != nil && roomView == view.currentRoom && (roomView.split || roomView.MessageView().GetScrollOffset() == 0) {
 		mode := readModeFor(roomView)
 		if mode == readNone {
 			return // peeking leaves the chat exactly as unread as it was
 		}
+		if side := roomView.side; side != nil && roomView.split {
+			// Each side counts as read when its newest messages are on screen.
+			if side.content.GetScrollOffset() == 0 {
+				roomView.markThreadRead(mode)
+			}
+			if roomView.content.GetScrollOffset() != 0 {
+				return
+			}
+		}
 		ClearNotifications(roomView.Room.ID)
-		if roomView.thread != nil {
+		if roomView.thread != nil && !roomView.split {
 			roomView.markThreadRead(mode)
 			if roomView.chatUnseen() {
 				return
@@ -332,7 +346,7 @@ func (view *MainView) MarkRead(roomView *RoomView) {
 		req := roomView.Room.GetMarkAsReadParams()
 		if req != nil && mode == readLocal {
 			// /seen off: no receipt at all, so a later Ctrl+m can still bridge one.
-			go view.markSeenLocally(roomView.Room, req)
+			markLocally(view, roomView.Room, req)
 			return
 		}
 		if req != nil {

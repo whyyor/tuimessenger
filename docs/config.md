@@ -313,6 +313,7 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 | `emoji` | `Ctrl+e` | Emoji picker |
 | `mark_read` | `Ctrl+^` | Mark the chat seen (sends blue ticks) |
 | `clear` | `Escape` | Cancel reply, edit or attachments, then close the chat |
+| `switch_pane` | `Alt+t` | Move between the chat and the thread open beside it |
 | `also_send` | `Ctrl+o` | In a thread: also send the reply to the chat |
 | `scroll_up` | `Ctrl+u`, `PageUp` | Scroll up half a page (loads older messages at the top) |
 | `scroll_down` | `Ctrl+d`, `Ctrl+n`, `PageDown` | Scroll down half a page |

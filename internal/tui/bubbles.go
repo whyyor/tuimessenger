@@ -38,6 +38,8 @@ type bubbleLayout struct {
 	time    string
 	metaX   int
 	thread  *threadLine // the row under a message with replies
+	offer   bool        // the reply button is in the small print
+	reply   cellSpan    // where it was last drawn
 }
 
 // rule is a line across the pane with a label, other than a day's.
@@ -132,6 +134,9 @@ func (view *MessageView) layoutBubbleMeta(msg *messages.UIMessage, width int, is
 	if lay.own {
 		metaW += 1 + tickWidth
 	}
+	if lay.offer = view.offersReply(msg); lay.offer {
+		metaW += runewidth.StringWidth(replyButton) + 2
+	}
 	gap := 2
 	if metaW == 0 {
 		gap = 0
@@ -167,6 +172,7 @@ func (view *MessageView) layoutBubbleMeta(msg *messages.UIMessage, width int, is
 // drawBubble draws msg's block starting at row top; returns the rows of
 // the message itself (excluding gap and name), for anchoring popups.
 func (view *MessageView) drawBubble(screen mauview.Screen, msg *messages.UIMessage, lay *bubbleLayout, top, width int) (first, last int) {
+	lay.reply = cellSpan{}
 	dim := tcell.StyleDefault.Foreground(ColorStatusText)
 	if lay.service {
 		if r, ok := view.rules[msg]; ok {
@@ -248,6 +254,9 @@ func (view *MessageView) drawBubble(screen mauview.Screen, msg *messages.UIMessa
 	meta := runewidth.Truncate(lay.meta, max(end-lay.x, 0), "")
 	metaW := runewidth.StringWidth(meta)
 	widget.WriteLine(screen, mauview.AlignLeft, meta, end-metaW, metaY, metaW, metaStyle)
+	if x := end - metaW - 2 - runewidth.StringWidth(replyButton); lay.offer && x >= lay.x {
+		lay.drawReplyButton(screen, x, metaY, top, metaStyle.Bold(true))
+	}
 	return row, row + total - 1
 }
 
