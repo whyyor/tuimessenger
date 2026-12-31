@@ -89,9 +89,9 @@ func TestDetailedSidebar(t *testing.T) {
 	whatsapp, _ := BridgeIconColor("whatsapp")
 	slack, _ := BridgeIconColor("slack")
 	for i, want := range []string{
-		"   MA   Maya                       4m", "  ▁▁▁▁  " + whatsapp + " dinner at 8? I booked    2",
-		"▌  DT   Design team                1h", "▌ ▁▁▁▁  " + slack + " Arjun: Photo",
-		"   RA   Rahul                      3h", "  ▁▁▁▁  " + whatsapp + " You: see you", "",
+		"  MA   Maya                       4m", " ▁▁▁▁  " + whatsapp + " dinner at 8? I booked    2",
+		"▌ DT   Design team                1h", "▌▁▁▁▁  " + slack + " Arjun: Photo",
+		"  RA   Rahul                      3h", " ▁▁▁▁  " + whatsapp + " You: see you", "",
 	} {
 		if got := strings.TrimRight(rows[i], " "); got != want {
 			t.Errorf("row %d:\n got %q\nwant %q", i, got, want)
@@ -104,7 +104,7 @@ func TestDetailedSidebar(t *testing.T) {
 	}
 	text := avatarColor("!Maya:x")
 	tile := mixColor(tcell.NewHexColor(0x0b0e13), text, avatarTint)
-	for _, x := range []int{2, 5} {
+	for _, x := range []int{1, 4} {
 		if got := colors(x, 0); got != [2]tcell.Color{text, tile} {
 			t.Errorf("the avatar is tinted: %v", got)
 		}
@@ -115,10 +115,10 @@ func TestDetailedSidebar(t *testing.T) {
 			t.Errorf("the selected chat's hairline has the selection's background: %v", got)
 		}
 	}
-	if got := colors(34, 1); got[1] != ColorUnreadBadge {
+	if got := colors(33, 1); got[1] != ColorUnreadBadge {
 		t.Error("the unread count is a solid block")
 	}
-	if got := colors(36, 0); got[0] != ColorStatusText {
+	if got := colors(35, 0); got[0] != ColorStatusText {
 		t.Error("the time is dim, also of an unread chat")
 	}
 	for y := 2; y <= 3; y++ {
@@ -150,7 +150,7 @@ func TestAvatarImage(t *testing.T) {
 		sidebarRoom(2, "माया", oneOther, oneOther[0], time.Hour, `{"msgtype":"m.text","body":"b"}`, 0),
 	)
 	_, rows := drawSidebar(t, main, 38, 8)
-	if len(calls) != 1 || calls[0].x != 2 || calls[0].y != 0 || calls[0].w != 4 || calls[0].h != 2 {
+	if len(calls) != 1 || calls[0].x != 1 || calls[0].y != 0 || calls[0].w != 4 || calls[0].h != 2 {
 		t.Fatalf("one picture, for Maya: %+v", calls)
 	}
 	if strings.Contains(rows[0], "MA") {

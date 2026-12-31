@@ -279,7 +279,7 @@ func (view *MainView) drawUnreadList(screen mauview.Screen, width, hintY int) {
 		widget.WriteLine(screen, mauview.AlignLeft, strconv.Itoa(i+1), x, y, 1, dim)
 		icon, iconColor := BridgeIconColor(room.Bridge)
 		widget.WriteLine(screen, mauview.AlignLeft, icon, x+2, y, 2, tcell.StyleDefault.Foreground(iconColor))
-		badge, badgeColor := "●", ColorUnreadBadge
+		badge, badgeStyle := "●", tcell.StyleDefault.Bold(true)
 		if room.UnreadMessages > 0 {
 			badge = "99+"
 			if room.UnreadMessages < 100 {
@@ -287,11 +287,10 @@ func (view *MainView) drawUnreadList(screen mauview.Screen, width, hintY int) {
 			}
 		}
 		if room.UnreadHighlights > 0 {
-			badgeColor = ColorUnreadHighlight
+			badgeStyle = badgeStyle.Foreground(ColorUnreadHighlight)
 		}
 		badgeW := runewidth.StringWidth(badge)
-		widget.WriteLine(screen, mauview.AlignLeft, badge, x+blockW-badgeW, y, badgeW,
-			tcell.StyleDefault.Foreground(badgeColor).Bold(true))
+		widget.WriteLine(screen, mauview.AlignLeft, badge, x+blockW-badgeW, y, badgeW, badgeStyle)
 		nameMax := blockW - 4 - badgeW - 1
 		writeNameAlias(screen, x+4, y, nameMax, room.Name, view.showAlias(room.RoomID), tcell.StyleDefault.Bold(true), dim)
 		view.hintRows = append(view.hintRows, hintRow{y: y, roomID: room.RoomID})

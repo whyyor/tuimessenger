@@ -262,7 +262,7 @@ The defaults are the `tuimessenger` theme's. A colour marked *follows* takes the
 | `toast_info` | `#a8a9eb` | Info toasts. |
 | `toast_warning` | `#f9cc6c` | Warning toasts. |
 | `toast_error` | `#fd6883` | Error toasts. |
-| `unread_badge` | `#f92672` | Unread counts. *Follows `sidebar_selection`.* |
+| `unread_badge` | `#f92672` | Unread counts in the chat list. *Follows `sidebar_selection`.* |
 | `unread_mention` | `#e6c384` | Unread counts with a mention of you. |
 | `pill_yellow` | `#e6c384` | Pills such as the Ctrl+m hint. |
 | `pill_pink` | `#d27e99` | The search pill. |
