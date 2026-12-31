@@ -12,9 +12,7 @@ import (
 
 func TestEmptyHintShowsWithSidebar(t *testing.T) {
 	main := aliasMain(t)
-	main.flex = mauview.NewFlex().SetDirection(mauview.FlexColumn)
 	main.roomView = mauview.NewBox(nil).SetBorder(false)
-	main.flex.AddFixedComponent(main.roomList, roomListWidth).AddProportionalComponent(main.roomView, 1)
 	main.config.Preferences.HideRoomList = false
 	main.parent.ConnState = rpc.ConnStateConnected // no "connecting…" dialog over the hint
 
@@ -27,7 +25,7 @@ func TestEmptyHintShowsWithSidebar(t *testing.T) {
 	for y, line := range screenText(sim, w, h) {
 		if i := strings.Index(line, "Ctrl+k"); i >= 0 {
 			found = true
-			if col := len([]rune(line[:i])); col < roomListWidth {
+			if col := len([]rune(line[:i])); col < main.sidebarWidth {
 				t.Errorf("hint on row %d starts inside the sidebar (col %d)", y, col)
 			}
 		}

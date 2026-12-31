@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 
 	"codeberg.org/tslocum/cbind"
@@ -56,8 +57,10 @@ func ThemesDir() string {
 type Option struct {
 	Section string // "" (top level), "preferences" or "colors"
 	Key     string
-	Type    string // "boolean", "string" or "color"
+	Type    string // "boolean", "integer", "string" or "color"
 	Enum    []string
+	Min     int // integers
+	Max     int
 	Default string // as written in the file
 	Doc     string
 	Follows string // colours: unset, it takes this colour's value
@@ -134,6 +137,10 @@ func PreferenceOptions() []Option {
 				if o.Default == "" {
 					o.Default = "false"
 				}
+			case reflect.Int:
+				o.Type = "integer"
+				o.Min, _ = strconv.Atoi(f.Tag.Get("min"))
+				o.Max, _ = strconv.Atoi(f.Tag.Get("max"))
 			default:
 				o.Type = "string"
 			}
@@ -360,6 +367,12 @@ func (uf *UserFile) parsePreferences(node *yaml.Node) []string {
 				problems = append(problems, fmt.Sprintf("line %d: preferences.%s is true or false, not %q", line, key, value.Value))
 				continue
 			}
+		} else if o.Type == "integer" {
+			var n int
+			if value.Decode(&n) != nil || n < o.Min || n > o.Max {
+				problems = append(problems, fmt.Sprintf("line %d: preferences.%s is a number from %d to %d, not %q", line, key, o.Min, o.Max, value.Value))
+				continue
+			}
 		} else if o.Enum != nil && !slices.Contains(o.Enum, value.Value) {
 			problems = append(problems, fmt.Sprintf("line %d: preferences.%s is one of %s, not %q", line, key, strings.Join(o.Enum, ", "), value.Value))
 			continue
@@ -454,6 +467,7 @@ func (config *Config) ApplyPreferences(uf *UserFile) []string {
 		// Readable names for the empty defaults.
 		if (key == "timestamp_style" && v.Value == "relative") || (key == "file_picker" && v.Value == "finder") ||
 			(key == "video_player" && v.Value == "window") ||
+			(key == "sidebar_style" && v.Value == "detailed") || (key == "avatars" && v.Value == "initials") ||
 			((key == "inline_url_mode" || key == "image_protocol") && v.Value == "auto") {
 			v.Value = ""
 		}

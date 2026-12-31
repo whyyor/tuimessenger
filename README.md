@@ -134,6 +134,8 @@ Every key can be changed in [`tuimessenger.yaml`](docs/config.md#keys).
 - Your settings: `~/.config/tuimessenger/tuimessenger.yaml` and your themes in `~/.config/tuimessenger/themes/` (on
   Windows `%APPDATA%\tuimessenger\`; see [Configure](#configure)). What you change in the app (Ctrl+p) is saved in `tui/config/terminal.yaml` in the data
   folder; `tuimessenger.yaml` wins over it.
+- **Chat list**: avatars with the network's badge, the last message, times and unread counts. Ctrl+p changes its width
+  or makes it compact (one line per chat), and turns avatars or message previews off.
 - `tui/client.db` is the client's copy of your chats; `tui/config/drafts.json` keeps what you left typed in each
   chat (✎ in the chat list), so it's still there when you come back, even after a restart.
 - Logs: `tuimessenger.log` (backend), `terminal.log` and `client.log` (client), and `crash.log`, which keeps the

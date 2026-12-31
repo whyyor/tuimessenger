@@ -250,6 +250,7 @@ func TestChatListShowsProfile(t *testing.T) {
 	resetLoggedOut(t)
 	main := networksMain(t) // "Peter" on WhatsApp, "Nadia" on Messenger
 	main.config.Profiles = []config.Profile{{Name: "work", Networks: []string{"whatsapp"}}}
+	main.config.Preferences.SidebarStyle = "compact"
 
 	rows := drawList(main)
 	if main.roomList.headerRows() != 0 || strings.Contains(strings.Join(rows, "\n"), "work") {

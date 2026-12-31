@@ -159,6 +159,7 @@ func (p *CommandPalette) commandItems() []*paletteItem {
 		go view.config.Save()
 		toasts.Show(toastSuccess, "Sidebar on startup: "+onOff(!onStart))
 	}))
+	items = append(items, view.sidebarItems()...)
 	items = append(items, p.networkItems()...)
 	aliases := "Hide aliases"
 	if view.config.Preferences.HideAliases {

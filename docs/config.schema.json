@@ -333,6 +333,15 @@
       "additionalProperties": false,
       "description": "Preferences; they win over the ones Ctrl+p saves.",
       "properties": {
+        "avatars": {
+          "default": "initials",
+          "description": "Avatars in the detailed chat list: a coloured tile with the chat's initials, or off.",
+          "enum": [
+            "initials",
+            "off"
+          ],
+          "type": "string"
+        },
         "backspace1_removes_word": {
           "default": true,
           "description": "Backspace deletes a whole word (in terminals that send it as ^H, e.g. Ctrl+Backspace in some).",
@@ -423,6 +432,11 @@
           ],
           "type": "string"
         },
+        "message_previews": {
+          "default": true,
+          "description": "Show each chat's last message in the detailed chat list.",
+          "type": "boolean"
+        },
         "profile": {
           "default": "all",
           "description": "The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles.",
@@ -437,6 +451,22 @@
           "default": true,
           "description": "Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session).",
           "type": "boolean"
+        },
+        "sidebar_style": {
+          "default": "detailed",
+          "description": "How the chat list looks: detailed (two lines per chat, with avatar, last message and time) or compact (one line).",
+          "enum": [
+            "detailed",
+            "compact"
+          ],
+          "type": "string"
+        },
+        "sidebar_width": {
+          "default": 38,
+          "description": "The chat list's width in columns (unset: 38, or 25 when compact). It gets narrower in small windows.",
+          "maximum": 80,
+          "minimum": 20,
+          "type": "integer"
         },
         "timestamp_style": {
           "default": "relative",

@@ -153,6 +153,7 @@ func TestDraftMarkerInSidebar(t *testing.T) {
 	sim := tcell.NewSimulationScreen("")
 	_ = sim.Init()
 	sim.SetSize(30, 4)
+	main.config.Preferences.SidebarStyle = "compact" // one row per chat; sidebar_test.go has the detailed one
 	main.roomList.Draw(sim)
 	rows := screenText(sim, 30, 4)
 	var mariana, peter string
