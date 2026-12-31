@@ -203,3 +203,50 @@ func TestPersonColor(t *testing.T) {
 		t.Errorf("only %d colours for ten people", len(seen))
 	}
 }
+
+// The look before group chats became a flat list: no tiles, and bubbles.
+func TestOldGroupLook(t *testing.T) {
+	view, start := groupRoom(t, chatEvt{n: 1, from: priya, text: "deploy failed"}, chatEvt{n: 2, from: me, text: "on it"},
+		chatEvt{n: 3, from: sam, text: "thanks", thread: 1})
+	prefs := &view.config.Preferences
+	bottom := func(n int) string {
+		_, lines := drawChat(t, view, 40, 9)
+		return strings.Join(lines[len(lines)-n:], "\n")
+	}
+	at := func(n int) string { return start.Add(time.Duration(n) * time.Minute).Format("15:04") }
+	if !strings.Contains(bottom(6), "PR  Priya") {
+		t.Fatal("no tile to begin with")
+	}
+	prefs.Avatars = "off" // in an open chat: the text moves at once
+	want := strings.Join([]string{
+		"  Priya  " + at(1),
+		"  deploy failed",
+		"  SA 1 reply 1 new  last " + threadTime(start.Add(3*time.Minute), "absolute", time.Now()),
+		"",
+		"  You  " + at(2),
+		"  on it  ✓✓",
+	}, "\n")
+	if got := bottom(6); got != want {
+		t.Errorf("without avatars:\n%s\nwant:\n%s", got, want)
+	}
+	sim, _ := drawChat(t, view, 40, 9)
+	for y := range 9 {
+		if _, _, style, _ := sim.GetContent(flatTileX, y); style != tcell.StyleDefault {
+			t.Errorf("a tile is still drawn in row %d", y)
+		}
+	}
+	prefs.Avatars, prefs.GroupStyle = "", "bubbles"
+	got := bottom(5)
+	if !strings.Contains(got, "┃ deploy failed") || !strings.HasSuffix(got, "✓✓ ┃") || !strings.Contains(got, "1 reply") || strings.Contains(got, "PR") {
+		t.Errorf("bubbles:\n%s", got)
+	}
+	view.OpenThread(evtID(1))
+	if _, lines := drawChat(t, view, 40, 9); view.thread == nil || !strings.Contains(strings.Join(lines, "\n"), "deploy failed") {
+		t.Error("threads don't open from bubbles")
+	}
+	prefs.GroupStyle = "flat"
+	view.CloseThread()
+	if !strings.Contains(bottom(6), "PR  Priya") {
+		t.Error("not back to the flat list")
+	}
+}

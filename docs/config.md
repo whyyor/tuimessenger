@@ -198,7 +198,8 @@ Generated from tuimessenger's code, so it's always complete.
 | `sidebar_on_start` | `true` | `true`, `false` | Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session). |
 | `sidebar_style` | `detailed` | `detailed`, `compact` | How the chat list and Ctrl+k look: detailed (avatars, times and unread counts, and last messages in the chat list) or compact (network, name and unread count only). |
 | `sidebar_width` | `38` | 20 to 80 | The chat list's width in columns (unset: 38, or 25 when compact). At most half the window. |
-| `avatars` | `photos` | `photos`, `initials`, `off` | Avatars in the detailed chat list and Ctrl+k: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off. |
+| `avatars` | `photos` | `photos`, `initials`, `off` | Avatars in the detailed chat list, Ctrl+k and group chats: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off. |
+| `group_style` | `flat` | `flat`, `bubbles` | How group chats and channels look: flat (everyone on the left, with their avatar) or bubbles (yours on the right), like one-to-one chats. |
 | `message_previews` | `true` | `true`, `false` | Show each chat's last message in the detailed chat list. |
 | `hide_aliases` | `false` | `true`, `false` | Keep your chat aliases out of lists and headers; they still match when searching. |
 | `hide_timestamp` | `false` | `true`, `false` | Hide message times in the classic layout. |

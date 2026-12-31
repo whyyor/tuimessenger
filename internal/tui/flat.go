@@ -21,14 +21,25 @@ const (
 	flatTextX = flatTileX + avatarWidth + 1
 )
 
-// flatInner is the width of the text in a pane.
-func flatInner(width int) int {
-	return max(width-flatTextX-1, 1)
+// flatX is the first column of the text: beside the tiles, or in their place when avatars are off.
+func (view *MessageView) flatX() int {
+	if view.config.Preferences.Avatars == "off" {
+		return flatTileX + 1
+	}
+	return flatTextX
 }
 
-// isFlat reports whether this chat is a group or channel. Bridges say what a chat is; until that has loaded, more
+// flatInner is the width of the text in a pane.
+func (view *MessageView) flatInner(width int) int {
+	return max(width-view.flatX()-1, 1)
+}
+
+// isFlat reports whether this chat is a group or channel, unless you chose bubbles for those. Bridges say what a chat is; until that has loaded, more
 // than one other person makes it a group.
 func (view *MessageView) isFlat() bool {
+	if view.config.Preferences.GroupStyle == "bubbles" {
+		return false
+	}
 	if kind, known := view.parent.Room.BridgeRoomType(); known {
 		return kind != "dm"
 	}
@@ -39,7 +50,7 @@ func (view *MessageView) isFlat() bool {
 // innerMax is the width messages are wrapped at.
 func (view *MessageView) innerMax(width int) int {
 	if view.flat {
-		return flatInner(width)
+		return view.flatInner(width)
 	}
 	return bubbleInnerMax(width)
 }
@@ -54,10 +65,10 @@ func flatName(msg *messages.UIMessage) (string, tcell.Color) {
 
 func (view *MessageView) layoutFlat(msg *messages.UIMessage, width int, prev *messages.UIMessage, afterService bool) *bubbleLayout {
 	prefs := view.config.Preferences
-	inner := flatInner(width)
+	inner := view.flatInner(width)
 	first := startsRun(msg, prev, afterService)
 	lay := &bubbleLayout{flat: true, own: msg.Sender == view.parent.Room.OwnUserID(), name: first, gap: first && prev != nil && !afterService,
-		x: flatTextX, inner: inner}
+		x: view.flatX(), inner: inner}
 	msg.CalculateBuffer(prefs, inner)
 	msg.IsSelected = view.selected != 0 && msg.RowID == view.selected
 	lay.time = formatBubbleTime(msg, prefs.TimestampStyle, time.Now())
@@ -108,7 +119,9 @@ func (view *MessageView) drawFlat(screen mauview.Screen, msg *messages.UIMessage
 	}
 	if lay.name {
 		name, color := flatName(msg)
-		drawTile(screen, view.matrix, &view.config.Preferences, flatTileX, row, view.senderPhoto(msg), name, color, tcell.ColorDefault, tcell.ColorDefault)
+		if view.config.Preferences.Avatars != "off" {
+			drawTile(screen, view.matrix, &view.config.Preferences, flatTileX, row, view.senderPhoto(msg), name, color, tcell.ColorDefault, tcell.ColorDefault)
+		}
 		timeW := runewidth.StringWidth(lay.time)
 		name = runewidth.Truncate(name, max(lay.inner-timeW-2, 1), "…")
 		widget.WriteLine(screen, mauview.AlignLeft, name, lay.x, row, lay.inner, tcell.StyleDefault.Foreground(color).Bold(true))

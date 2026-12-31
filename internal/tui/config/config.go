@@ -53,7 +53,9 @@ type UserPreferences struct {
 	// SidebarWidth: 0 is the style's own width.
 	SidebarWidth int `yaml:"sidebar_width" min:"20" max:"80" default:"38" doc:"The chat list's width in columns (unset: 38, or 25 when compact). At most half the window."`
 	// Avatars: "" is photos.
-	Avatars              string `yaml:"avatars" enum:"photos,initials,off" default:"photos" doc:"Avatars in the detailed chat list and Ctrl+k: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off."`
+	Avatars string `yaml:"avatars" enum:"photos,initials,off" default:"photos" doc:"Avatars in the detailed chat list, Ctrl+k and group chats: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off."`
+	// GroupStyle: "" is flat.
+	GroupStyle           string `yaml:"group_style" enum:"flat,bubbles" default:"flat" doc:"How group chats and channels look: flat (everyone on the left, with their avatar) or bubbles (yours on the right), like one-to-one chats."`
 	MessagePreviews      bool   `yaml:"message_previews" default:"true" doc:"Show each chat's last message in the detailed chat list."`
 	HideAliases          bool   `yaml:"hide_aliases" doc:"Keep your chat aliases out of lists and headers; they still match when searching."`
 	HideTimestamp        bool   `yaml:"hide_timestamp" doc:"Hide message times in the classic layout."`

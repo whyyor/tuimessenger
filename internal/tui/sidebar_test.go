@@ -400,6 +400,13 @@ func TestSidebarSettings(t *testing.T) {
 	if main.roomList.rowHeight() != 1 {
 		t.Error("compact is one row per chat")
 	}
+	// Group chats show avatars too, so these stay in reach.
+	run("Avatars: off → initials")
+	run("Group chats: flat → bubbles")
+	run("Group chats: bubbles → flat")
+	if got := main.config.Preferences.GroupStyle; got != "flat" {
+		t.Errorf("group style %q", got)
+	}
 }
 
 // The detailed list has its own background, a little apart from the chat's; compact keeps the screen's.
