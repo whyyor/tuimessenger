@@ -270,6 +270,9 @@ func (h *JSONAPI) SetAccountData(ctx context.Context, params *jsoncmd.SetAccount
 }
 
 func (h *JSONAPI) MarkRead(ctx context.Context, params *jsoncmd.MarkReadParams) error {
+	if params.ThreadID != "" {
+		return h.HiClient.MarkThreadRead(ctx, params.RoomID, params.ThreadID, params.EventID)
+	}
 	return h.HiClient.MarkRead(ctx, params.RoomID, params.EventID, params.ReceiptType)
 }
 

@@ -9,8 +9,6 @@ import (
 	"runtime"
 	"strings"
 
-	"maunium.net/go/mautrix/event"
-
 	"github.com/whyyor/tuimessenger/internal/hicli/jsoncmd"
 	"github.com/whyyor/tuimessenger/internal/tui/debug"
 )
@@ -259,12 +257,12 @@ func (view *RoomView) SendFiles(arg string) {
 // picks image, video, audio or plain file from the content, thumbnails and,
 // for encrypted rooms, encrypts it.
 func (view *RoomView) UploadFile(path string) {
-	view.uploadAndSend(path, "", nil)
+	view.uploadAndSend(path, "", view.threadRelation())
 }
 
 // uploadAndSend uploads one file and sends it, with an optional caption
 // (markdown, like messages) and reply.
-func (view *RoomView) uploadAndSend(path, caption string, relatesTo *event.RelatesTo) {
+func (view *RoomView) uploadAndSend(path, caption string, to sendTo) {
 	defer debug.Recover()
 	path = cleanDroppedPath(path)
 	file, err := os.Open(path)
@@ -291,7 +289,8 @@ func (view *RoomView) uploadAndSend(path, caption string, relatesTo *event.Relat
 		RoomID:      view.Room.ID,
 		BaseContent: content,
 		Text:        caption,
-		RelatesTo:   relatesTo,
+		RelatesTo:   to.relatesTo,
+		Extra:       to.extra,
 	})
 	if err != nil {
 		view.AddServiceMessage("Failed to send %s: %v", name, err)

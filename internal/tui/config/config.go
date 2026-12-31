@@ -53,7 +53,9 @@ type UserPreferences struct {
 	// SidebarWidth: 0 is the style's own width.
 	SidebarWidth int `yaml:"sidebar_width" min:"20" max:"80" default:"38" doc:"The chat list's width in columns (unset: 38, or 25 when compact). At most half the window."`
 	// Avatars: "" is photos.
-	Avatars              string `yaml:"avatars" enum:"photos,initials,off" default:"photos" doc:"Avatars in the detailed chat list and Ctrl+k: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off."`
+	Avatars string `yaml:"avatars" enum:"photos,initials,off" default:"photos" doc:"Avatars in the detailed chat list, Ctrl+k and group chats: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off."`
+	// GroupStyle: "" is flat.
+	GroupStyle           string `yaml:"group_style" enum:"flat,bubbles" default:"flat" doc:"How group chats and channels look: flat (everyone on the left, with their avatar) or bubbles (yours on the right), like one-to-one chats."`
 	MessagePreviews      bool   `yaml:"message_previews" default:"true" doc:"Show each chat's last message in the detailed chat list."`
 	HideAliases          bool   `yaml:"hide_aliases" doc:"Keep your chat aliases out of lists and headers; they still match when searching."`
 	HideTimestamp        bool   `yaml:"hide_timestamp" doc:"Hide message times in the classic layout."`
@@ -65,7 +67,7 @@ type UserPreferences struct {
 	DisableHTML          bool   `yaml:"disable_html" user:"-"`
 	DisableDownloads     bool   `yaml:"disable_downloads" doc:"Don't download media in the background for previews."`
 	DisableNotifications bool   `yaml:"disable_notifications" doc:"No desktop notifications."`
-	DisableShowURLs      bool   `yaml:"disable_show_urls" doc:"Don't show a link's address after its text when they differ."`
+	ShowLinkAddresses    bool   `yaml:"show_link_addresses" doc:"Show a link's address after its text when they differ. Space opens the link and u copies it either way."`
 
 	InlineURLMode string `yaml:"inline_url_mode" enum:"auto,enable,disable" default:"auto" doc:"Clickable links (OSC 8): auto turns them on in terminals known to support them (Ghostty, kitty, iTerm2, foot, VTE)."`
 	// ImageProtocol: "" auto-detects kitty graphics (or sixels in Windows Terminal), "kitty" and "sixel" force one,

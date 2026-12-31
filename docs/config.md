@@ -198,7 +198,8 @@ Generated from tuimessenger's code, so it's always complete.
 | `sidebar_on_start` | `true` | `true`, `false` | Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session). |
 | `sidebar_style` | `detailed` | `detailed`, `compact` | How the chat list and Ctrl+k look: detailed (avatars, times and unread counts, and last messages in the chat list) or compact (network, name and unread count only). |
 | `sidebar_width` | `38` | 20 to 80 | The chat list's width in columns (unset: 38, or 25 when compact). At most half the window. |
-| `avatars` | `photos` | `photos`, `initials`, `off` | Avatars in the detailed chat list and Ctrl+k: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off. |
+| `avatars` | `photos` | `photos`, `initials`, `off` | Avatars in the detailed chat list, Ctrl+k and group chats: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off. |
+| `group_style` | `flat` | `flat`, `bubbles` | How group chats and channels look: flat (everyone on the left, with their avatar) or bubbles (yours on the right), like one-to-one chats. |
 | `message_previews` | `true` | `true`, `false` | Show each chat's last message in the detailed chat list. |
 | `hide_aliases` | `false` | `true`, `false` | Keep your chat aliases out of lists and headers; they still match when searching. |
 | `hide_timestamp` | `false` | `true`, `false` | Hide message times in the classic layout. |
@@ -207,7 +208,7 @@ Generated from tuimessenger's code, so it's always complete.
 | `disable_emojis` | `false` | `true`, `false` | Don't turn :shortcodes: into emoji when sending, and no Tab completion for them. |
 | `disable_downloads` | `false` | `true`, `false` | Don't download media in the background for previews. |
 | `disable_notifications` | `false` | `true`, `false` | No desktop notifications. |
-| `disable_show_urls` | `false` | `true`, `false` | Don't show a link's address after its text when they differ. |
+| `show_link_addresses` | `false` | `true`, `false` | Show a link's address after its text when they differ. Space opens the link and u copies it either way. |
 | `inline_url_mode` | `auto` | `auto`, `enable`, `disable` | Clickable links (OSC 8): auto turns them on in terminals known to support them (Ghostty, kitty, iTerm2, foot, VTE). |
 | `image_protocol` | `auto` | `auto`, `kitty`, `sixel`, `ansi` | How images are drawn: auto uses the kitty graphics protocol where it works (kitty, Ghostty…) and sixels in Windows Terminal, sixel uses sixels (foot, xterm, mlterm…), ansi uses coloured half-blocks everywhere. |
 | `enable_panels` | `false` | `true`, `false` | Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own. |
@@ -313,6 +314,8 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 | `emoji` | `Ctrl+e` | Emoji picker |
 | `mark_read` | `Ctrl+^` | Mark the chat seen (sends blue ticks) |
 | `clear` | `Escape` | Cancel reply, edit or attachments, then close the chat |
+| `switch_pane` | `Alt+t` | Move between the chat and the thread open beside it |
+| `also_send` | `Ctrl+o` | In a thread: also send the reply to the chat |
 | `scroll_up` | `Ctrl+u`, `PageUp` | Scroll up half a page (loads older messages at the top) |
 | `scroll_down` | `Ctrl+d`, `Ctrl+n`, `PageDown` | Scroll down half a page |
 
@@ -322,8 +325,9 @@ Every action and its default keys, by table. Keys are written like `Ctrl+k`, `Al
 |---|---|---|
 | `select_prev` | `Up`, `k` | Select the previous message |
 | `select_next` | `Down`, `j` | Select the next message |
-| `confirm` | `Enter`, `l` | Do what visual mode was opened for (reply by default) |
+| `confirm` | `Enter`, `l` | Open its thread, else do what visual mode was opened for (reply by default) |
 | `open` | `Space` | View, play or open the message (image, GIF, voice, video, file, link) |
+| `expand` | `m` | Show all of a long card (GitHub, Jira…), or shorten it again |
 | `reply` | `r` | Reply to it |
 | `react` | `+` | React with any emoji |
 | `quick_react_1` | `1` | React with 👍 |

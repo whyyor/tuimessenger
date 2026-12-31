@@ -11,7 +11,6 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"go.mau.fi/mauview"
-	"maunium.net/go/mautrix/event"
 
 	"github.com/whyyor/tuimessenger/internal/hicli/database"
 	"github.com/whyyor/tuimessenger/internal/tui/config"
@@ -30,7 +29,8 @@ func TestAttachCaptionAndSend(t *testing.T) {
 	var sent []sentFile
 	done := make(chan struct{}, 4)
 	orig := sendFile
-	sendFile = func(_ *RoomView, path, caption string, rel *event.RelatesTo) {
+	sendFile = func(_ *RoomView, path, caption string, to sendTo) {
+		rel := to.relatesTo
 		mu.Lock()
 		sent = append(sent, sentFile{filepath.Base(path), caption, rel != nil})
 		mu.Unlock()

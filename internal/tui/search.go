@@ -163,7 +163,7 @@ func (view *RoomView) visibleHits(evts []*database.Event) []searchHit {
 	cleared := clear.At()
 	var out []searchHit
 	for _, evt := range evts {
-		if evt == nil || clear.IsHidden(evt.ID) || (!cleared.IsZero() && !evt.Timestamp.After(cleared)) {
+		if evt == nil || view.thread != nil && evt.ID != view.thread.root && evt.ThreadRoot() != view.thread.root || clear.IsHidden(evt.ID) || (!cleared.IsZero() && !evt.Timestamp.After(cleared)) {
 			continue
 		}
 		out = append(out, searchHit{evt.RowID, evt.Timestamp.UnixMilli()})
@@ -332,6 +332,9 @@ func (view *RoomView) onSearchKey(event mauview.KeyEvent) bool {
 		if found {
 			// Stay on the match in visual mode: r, y, +, Space… act on it.
 			view.closeSearch(false)
+			if view.selectInThread(view.Room.GetEventByRowID(view.content.SelectedRow())) {
+				return true
+			}
 			view.selecting = true
 			view.selectReason = SelectReply
 			view.selectContent = ""

@@ -160,18 +160,18 @@ func (view *RoomView) draftOf(text string) draft {
 
 // keepDraft saves this chat's message box (and attached files) as you leave it.
 func (view *RoomView) keepDraft() {
-	drafts.set(view.Room.ID, view.currentDraft())
+	drafts.set(view.draftKey(), view.currentDraft())
 	view.attached.Lock()
 	files := view.attached.items
 	view.attached.items = nil
 	view.attached.Unlock()
-	drafts.setFiles(view.Room.ID, files)
+	drafts.setFiles(view.draftKey(), files)
 }
 
 // restoreDraft puts back what you left in this chat: text (cursor at the end), the reply and attached files. It
 // doesn't announce typing.
 func (view *RoomView) restoreDraft() {
-	d, files := drafts.get(view.Room.ID)
+	d, files := drafts.get(view.draftKey())
 	if d.Text != "" {
 		view.restoring = true
 		view.setComposer(d.Text, len(d.Text))
@@ -186,6 +186,6 @@ func (view *RoomView) restoreDraft() {
 		view.attached.Lock()
 		view.attached.items = files
 		view.attached.Unlock()
-		drafts.setFiles(view.Room.ID, nil)
+		drafts.setFiles(view.draftKey(), nil)
 	}
 }

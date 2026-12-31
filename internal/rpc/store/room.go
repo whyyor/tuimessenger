@@ -348,6 +348,44 @@ func (rs *RoomStore) ApplyFetched(evt *database.Event) {
 	}
 }
 
+// ThreadEvents is a thread, oldest first: its first message (if it's here), then the replies.
+func (rs *RoomStore) ThreadEvents(root id.EventID) []*database.Event {
+	rs.lock.RLock()
+	defer rs.lock.RUnlock()
+	var out []*database.Event
+	for _, evt := range rs.eventsByRowID {
+		if evt.ID == root || evt.ThreadRoot() == root {
+			out = append(out, evt)
+		}
+	}
+	slices.SortFunc(out, func(a, b *database.Event) int {
+		if aRoot, bRoot := a.ID == root, b.ID == root; aRoot != bRoot {
+			if aRoot {
+				return -1
+			}
+			return 1
+		}
+		return cmp.Or(a.Timestamp.Compare(b.Timestamp.Time), cmp.Compare(a.RowID, b.RowID))
+	})
+	return out
+}
+
+// ApplyThread keeps events of a thread that are older than the loaded timeline. Edits come before what they edit.
+func (rs *RoomStore) ApplyThread(events []*database.Event) {
+	rs.lock.Lock()
+	defer rs.lock.Unlock()
+	changed := false
+	for _, evt := range events {
+		if _, hasEvt := rs.eventsByRowID[evt.RowID]; !hasEvt {
+			rs.applyEvent(evt, false)
+			changed = true
+		}
+	}
+	if changed {
+		rs.notifyTimelineWatchers()
+	}
+}
+
 func (rs *RoomStore) ApplyDecrypted(resp *jsoncmd.EventsDecrypted) {
 	rs.lock.Lock()
 	defer rs.lock.Unlock()

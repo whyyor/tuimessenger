@@ -225,15 +225,21 @@ func (view *MainView) sidebarItems() []*paletteItem {
 			prefs.SidebarWidth = next
 		})).with("chat list wider narrower size"),
 	}
-	if compact {
-		return items // the rest only shows in the detailed list
-	}
+	groups := cmp.Or(prefs.GroupStyle, "flat")
+	nextGroups := map[string]string{"flat": "bubbles", "bubbles": "flat"}[groups]
 	avatars := cmp.Or(prefs.Avatars, "photos")
 	nextAvatars := map[string]string{"initials": "photos", "photos": "off", "off": "initials"}[avatars]
-	return append(items,
+	items = append(items,
+		cmd("Group chats: "+groups+" → "+nextGroups, "", set("group_style", func() {
+			prefs.GroupStyle = nextGroups
+		})).with("channels layout style messages"),
 		cmd("Avatars: "+avatars+" → "+nextAvatars, "", set("avatars", func() {
 			prefs.Avatars = nextAvatars
-		})).with("profile picture photo sidebar"),
+		})).with("profile picture photo sidebar groups"))
+	if compact {
+		return items // message previews only show in the detailed list
+	}
+	return append(items,
 		cmd("Message previews in the chat list: "+onOff(prefs.MessagePreviews)+" → "+onOff(!prefs.MessagePreviews), "", set("message_previews", func() {
 			prefs.MessagePreviews = !prefs.MessagePreviews
 		})).with("last message privacy hide"))

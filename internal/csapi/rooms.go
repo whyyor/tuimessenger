@@ -338,7 +338,29 @@ func (s *Server) receipt(r *http.Request) (any, error) {
 	if receiptType == "m.fully_read" {
 		return nil, s.setFullyRead(ctx, roomID, eventID)
 	}
+	var body struct {
+		ThreadID event.ThreadID `json:"thread_id"`
+	}
+	_ = readJSON(r, &body) // the body is optional
+	if body.ThreadID != "" && body.ThreadID != event.ReadReceiptThreadMain {
+		return nil, s.markThreadRead(ctx, roomID, eventID, receiptType, body.ThreadID)
+	}
 	return nil, s.markRead(ctx, roomID, eventID, receiptType)
+}
+
+// markThreadRead only tells the network: your place in the chat itself doesn't move, and isn't kept per thread.
+func (s *Server) markThreadRead(ctx context.Context, roomID id.RoomID, eventID id.EventID, receiptType event.ReceiptType, threadID event.ThreadID) error {
+	target, err := s.Store.GetEvent(ctx, eventID)
+	if err != nil {
+		return err
+	} else if target == nil || target.RoomID != roomID {
+		return mautrix.MNotFound.WithMessage("Event not found")
+	} else if receiptType != event.ReceiptTypeRead {
+		return nil
+	}
+	content := event.ReceiptEventContent{eventID: {event.ReceiptTypeRead: {s.Owner: {Timestamp: time.Now(), ThreadID: threadID}}}}
+	s.forwardEphemeral(roomID, event.EphemeralEventReceipt, &content)
+	return nil
 }
 
 func (s *Server) readMarkers(r *http.Request) (any, error) {

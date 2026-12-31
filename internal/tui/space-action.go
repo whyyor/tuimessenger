@@ -38,7 +38,7 @@ func spaceActionFor(msg *messages.UIMessage) (spaceAction, string) {
 		}
 		return spaceNothing, ""
 	}
-	if url := messages.FirstURL(msg.Renderer.PlainText()); url != "" {
+	if url := msg.MainURL(); url != "" {
 		return spaceOpenLink, url
 	}
 	return spaceNothing, ""

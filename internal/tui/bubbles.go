@@ -34,6 +34,18 @@ type bubbleLayout struct {
 	x       int // content column
 	barX    int
 	rows    int
+	flat    bool // a group's row (see flat.go): time is next to the name, metaX is where the small print starts
+	time    string
+	metaX   int
+	thread  *threadLine // the row under a message with replies
+	offer   bool        // the reply button is in the small print
+	reply   cellSpan    // where it was last drawn
+}
+
+// rule is a line across the pane with a label, other than a day's.
+type rule struct {
+	label string
+	color tcell.Color
 }
 
 func boolInt(b bool) int {
@@ -100,6 +112,13 @@ func (view *MessageView) layoutBubbleMeta(msg *messages.UIMessage, width int, is
 		lay.rows = msg.Height()
 		return lay
 	}
+	if view.flat {
+		lay = view.layoutFlat(msg, width, prev, afterService)
+		if lay.thread = view.threads[msg.ID]; lay.thread != nil {
+			lay.rows++
+		}
+		return lay
+	}
 	maxInner := bubbleInnerMax(width)
 	msg.CalculateBuffer(prefs, maxInner)
 	content, last := msg.Measure(maxInner)
@@ -114,6 +133,9 @@ func (view *MessageView) layoutBubbleMeta(msg *messages.UIMessage, width int, is
 	metaW := runewidth.StringWidth(lay.meta)
 	if lay.own {
 		metaW += 1 + tickWidth
+	}
+	if lay.offer = view.offersReply(msg); lay.offer {
+		metaW += runewidth.StringWidth(replyButton) + 2
 	}
 	gap := 2
 	if metaW == 0 {
@@ -141,21 +163,32 @@ func (view *MessageView) layoutBubbleMeta(msg *messages.UIMessage, width int, is
 		lay.barX, lay.x = 0, 2
 	}
 	lay.rows = boolInt(lay.gap) + boolInt(lay.name) + msg.Height() + boolInt(lay.metaRow)
+	if lay.thread = view.threads[msg.ID]; lay.thread != nil {
+		lay.rows++
+	}
 	return lay
 }
 
 // drawBubble draws msg's block starting at row top; returns the rows of
 // the message itself (excluding gap and name), for anchoring popups.
 func (view *MessageView) drawBubble(screen mauview.Screen, msg *messages.UIMessage, lay *bubbleLayout, top, width int) (first, last int) {
+	lay.reply = cellSpan{}
 	dim := tcell.StyleDefault.Foreground(ColorStatusText)
 	if lay.service {
-		if msg.IsDateChange {
+		if r, ok := view.rules[msg]; ok {
+			drawRule(screen, r.label, top, width, width-2, r.color)
+		} else if msg.IsDateChange {
 			drawDateRule(screen, dayLabel(msg.Time(), time.Now()), top, width)
 		} else {
 			msg.Draw(mauview.NewProxyScreen(screen, lay.x, top, lay.inner, msg.Height()))
 		}
 		return top, top + lay.rows - 1
 	}
+	if lay.flat {
+		return view.drawFlat(screen, msg, lay, top, width)
+	}
+	msg.RowHighlight = false
+	msg.SetAccent(tcell.ColorDefault)
 	row := top + boolInt(lay.gap)
 	if lay.name {
 		widget.WriteLine(screen, mauview.AlignLeft, msg.GetSenderName(), 1, row, width-1,
@@ -196,6 +229,10 @@ func (view *MessageView) drawBubble(screen mauview.Screen, msg *messages.UIMessa
 		}
 	}
 
+	if lay.thread != nil {
+		lay.thread.draw(screen, lay.x, lay.x+lay.inner, row+total, lay.own, view.config.Preferences.TimestampStyle, time.Now())
+	}
+
 	metaY := row + h - 1
 	if lay.metaRow {
 		metaY = row + h
@@ -217,6 +254,9 @@ func (view *MessageView) drawBubble(screen mauview.Screen, msg *messages.UIMessa
 	meta := runewidth.Truncate(lay.meta, max(end-lay.x, 0), "")
 	metaW := runewidth.StringWidth(meta)
 	widget.WriteLine(screen, mauview.AlignLeft, meta, end-metaW, metaY, metaW, metaStyle)
+	if x := end - metaW - 2 - runewidth.StringWidth(replyButton); lay.offer && x >= lay.x {
+		lay.drawReplyButton(screen, x, metaY, top, metaStyle.Bold(true))
+	}
 	return row, row + total - 1
 }
 
@@ -270,10 +310,14 @@ const dateRuleShare = 35
 
 // drawDateRule draws a short centred "──── October 20, 2026 ────".
 func drawDateRule(screen mauview.Screen, label string, y, width int) {
-	style := tcell.StyleDefault.Foreground(ColorStatusText)
+	drawRule(screen, label, y, width, width*dateRuleShare/100, ColorStatusText)
+}
+
+func drawRule(screen mauview.Screen, label string, y, width, ruleW int, color tcell.Color) {
+	style := tcell.StyleDefault.Foreground(color)
 	label = " " + strings.TrimSpace(label) + " "
 	lw := runewidth.StringWidth(label)
-	ruleW := min(max(width*dateRuleShare/100, lw+8), width)
+	ruleW = min(max(ruleW, lw+8), width)
 	start := (width - ruleW) / 2
 	for x := start; x < start+ruleW; x++ {
 		screen.SetContent(x, y, '─', nil, style)

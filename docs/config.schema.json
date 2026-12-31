@@ -281,6 +281,8 @@
               "emoji",
               "mark_read",
               "clear",
+              "switch_pane",
+              "also_send",
               "scroll_up",
               "scroll_down",
               "none"
@@ -297,6 +299,7 @@
               "select_next",
               "confirm",
               "open",
+              "expand",
               "reply",
               "react",
               "quick_react_1",
@@ -335,7 +338,7 @@
       "properties": {
         "avatars": {
           "default": "photos",
-          "description": "Avatars in the detailed chat list and Ctrl+k: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off.",
+          "description": "Avatars in the detailed chat list, Ctrl+k and group chats: photos (profile photos; initials for chats without one and in terminals that can't show images), initials or off.",
           "enum": [
             "photos",
             "initials",
@@ -383,11 +386,6 @@
           "description": "No desktop notifications.",
           "type": "boolean"
         },
-        "disable_show_urls": {
-          "default": false,
-          "description": "Don't show a link's address after its text when they differ.",
-          "type": "boolean"
-        },
         "enable_panels": {
           "default": false,
           "description": "Draw the chat list, the member list and the message box as titled panels, and each message on a card of its own.",
@@ -399,6 +397,15 @@
           "enum": [
             "finder",
             "yazi"
+          ],
+          "type": "string"
+        },
+        "group_style": {
+          "default": "flat",
+          "description": "How group chats and channels look: flat (everyone on the left, with their avatar) or bubbles (yours on the right), like one-to-one chats.",
+          "enum": [
+            "flat",
+            "bubbles"
           ],
           "type": "string"
         },
@@ -442,6 +449,11 @@
           "default": "all",
           "description": "The profile to show: only the chats of its networks are listed (all: every chat). Profiles are defined under profiles.",
           "type": "string"
+        },
+        "show_link_addresses": {
+          "default": false,
+          "description": "Show a link's address after its text when they differ. Space opens the link and u copies it either way.",
+          "type": "boolean"
         },
         "show_logged_out": {
           "default": false,

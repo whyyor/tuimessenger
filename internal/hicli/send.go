@@ -349,6 +349,15 @@ func (h *HiClient) MarkRead(ctx context.Context, roomID id.RoomID, eventID id.Ev
 	return nil
 }
 
+// MarkThreadRead tells the network a thread was read up to eventID. The chat's own read position doesn't move.
+func (h *HiClient) MarkThreadRead(ctx context.Context, roomID id.RoomID, threadID, eventID id.EventID) error {
+	err := h.Client.SendReceipt(ctx, roomID, eventID, event.ReceiptTypeRead, map[string]id.EventID{"thread_id": threadID})
+	if err != nil {
+		return fmt.Errorf("failed to send thread read receipt: %w", err)
+	}
+	return nil
+}
+
 func (h *HiClient) SetTyping(ctx context.Context, roomID id.RoomID, timeout time.Duration) error {
 	_, err := h.Client.UserTyping(ctx, roomID, timeout > 0, timeout)
 	return err

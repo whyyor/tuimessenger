@@ -27,8 +27,6 @@ type BlockquoteEntity struct {
 	*ContainerEntity
 }
 
-const BlockQuoteChar = '>'
-
 func NewBlockquoteEntity(children []Entity) *BlockquoteEntity {
 	return &BlockquoteEntity{&ContainerEntity{
 		BaseEntity: &BaseEntity{
@@ -36,7 +34,7 @@ func NewBlockquoteEntity(children []Entity) *BlockquoteEntity {
 			Block: true,
 		},
 		Children: children,
-		Indent:   2,
+		Indent:   quoteIndent,
 	}}
 }
 
@@ -51,9 +49,7 @@ func (be *BlockquoteEntity) Clone() Entity {
 
 func (be *BlockquoteEntity) Draw(screen mauview.Screen, ctx DrawContext) {
 	be.ContainerEntity.Draw(screen, ctx)
-	for y := 0; y < be.height; y++ {
-		screen.SetContent(0, y, BlockQuoteChar, nil, be.Style)
-	}
+	drawQuoteBar(screen, be.height, ctx)
 }
 
 func (be *BlockquoteEntity) PlainText() string {

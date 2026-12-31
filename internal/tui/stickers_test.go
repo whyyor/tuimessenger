@@ -49,7 +49,7 @@ func TestCopyPasteSendSticker(t *testing.T) {
 		mu.Unlock()
 		done <- struct{}{}
 	}
-	sendFile = func(_ *RoomView, path, caption string, _ *event.RelatesTo) {
+	sendFile = func(_ *RoomView, path, caption string, _ sendTo) {
 		mu.Lock()
 		files = append(files, filepath.Base(path)+"|"+caption)
 		mu.Unlock()

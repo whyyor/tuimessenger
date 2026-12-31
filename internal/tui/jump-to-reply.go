@@ -20,8 +20,15 @@ func (view *RoomView) JumpToReply(selected *messages.UIMessage) {
 		return
 	}
 	msgView := view.MessageView()
+	if view.selectInThread(view.Room.GetEventByID(target)) {
+		return
+	}
 	if msgView.SelectEvent(target) {
 		RequestRepaint()
+		return
+	}
+	if view.thread != nil {
+		view.AddServiceMessage("The original message isn't in this thread")
 		return
 	}
 	go func() {

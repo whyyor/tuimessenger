@@ -45,6 +45,7 @@ type htmlParser struct {
 
 	preserveWhitespace bool
 	linkIDCounter      int
+	inCard             bool
 }
 
 func AdjustStyleBold(style tcell.Style) tcell.Style {
@@ -199,7 +200,6 @@ func (parser *htmlParser) blockquoteToEntity(node *html.Node) Entity {
 }
 
 func (parser *htmlParser) linkToEntity(node *html.Node) Entity {
-	sameURL := false
 	href := parser.getAttribute(node, "href")
 
 	entity := &ContainerEntity{
@@ -211,13 +211,6 @@ func (parser *htmlParser) linkToEntity(node *html.Node) Entity {
 
 	if len(href) == 0 {
 		return entity
-	}
-
-	if len(entity.Children) == 1 {
-		entity, ok := entity.Children[0].(*TextEntity)
-		if ok && entity.Text == href {
-			sameURL = true
-		}
 	}
 
 	matrixURI, _ := id.ParseMatrixURIOrMatrixToURL(href)
@@ -243,12 +236,21 @@ func (parser *htmlParser) linkToEntity(node *html.Node) Entity {
 		} else if matrixURI.Sigil1 == '#' {
 			entity.Children = []Entity{text}
 		}
-	} else if parser.prefs.EnableInlineURLs() {
+	} else if matrixURI == nil {
+		if entity.IsEmpty() {
+			entity.Children = []Entity{NewTextEntity(href)}
+		}
+		if parser.prefs.ShowLinkAddresses && strings.TrimSpace(entity.PlainText()) != href {
+			entity.Children = append(entity.Children, NewTextEntity(fmt.Sprintf(" (%s)", href)))
+		}
+		entity.AdjustStyle(AdjustStyleTextColor(LinkColor), AdjustStyleReasonNormal)
+		link := &LinkEntity{ContainerEntity: entity, URL: href, hideAddress: parser.hasAttribute(node, "data-mautrix-exclude-plaintext")}
+		if !parser.prefs.EnableInlineURLs() {
+			return link
+		}
 		linkID := fmt.Sprintf("%s-%d", parser.evt.ID, parser.linkIDCounter)
 		parser.linkIDCounter++
-		entity.AdjustStyle(AdjustStyleLink(href, linkID), AdjustStyleReasonNormal)
-	} else if !sameURL && !parser.prefs.DisableShowURLs && !parser.hasAttribute(node, "data-mautrix-exclude-plaintext") {
-		entity.Children = append(entity.Children, NewTextEntity(fmt.Sprintf(" (%s)", href)))
+		return link.AdjustStyle(AdjustStyleLink(href, linkID), AdjustStyleReasonNormal)
 	}
 	return entity
 }
@@ -385,6 +387,11 @@ func (parser *htmlParser) codeblockToEntity(node *html.Node) Entity {
 }
 
 func (parser *htmlParser) tagNodeToEntity(node *html.Node) Entity {
+	if parser.inCard {
+		if part := parser.cardPartToEntity(node); part != nil {
+			return part
+		}
+	}
 	switch node.Data {
 	case "blockquote":
 		return parser.blockquoteToEntity(node)
@@ -514,11 +521,23 @@ func (parser *htmlParser) singleNodeToEntity(node *html.Node) Entity {
 
 func (parser *htmlParser) nodeToEntities(node *html.Node) (entities []Entity) {
 	for ; node != nil; node = node.NextSibling {
+		if parser.fromSlack() && !parser.inCard && isElement(node, "blockquote") {
+			if quotes := cardAt(node); quotes != nil {
+				entities = append(entities, parser.cardToEntity(quotes))
+				node = quotes[len(quotes)-1]
+				continue
+			}
+		}
 		if entity := parser.singleNodeToEntity(node); entity != nil {
 			entities = append(entities, entity)
 		}
 	}
 	return
+}
+
+// fromSlack says the message came through the Slack bridge from someone else, apps included.
+func (parser *htmlParser) fromSlack() bool {
+	return strings.HasPrefix(string(parser.evt.Sender), "@slack_")
 }
 
 var BlockTags = []string{"p", "h1", "h2", "h3", "h4", "h5", "h6", "ol", "ul", "li", "pre", "blockquote", "div", "hr", "table"}
@@ -534,6 +553,9 @@ func (parser *htmlParser) isBlockTag(tag string) bool {
 
 func (parser *htmlParser) Parse(htmlData string) Entity {
 	node, _ := html.Parse(strings.NewReader(htmlData))
+	if parser.fromSlack() {
+		fixSlackLinks(node)
+	}
 	bodyNode := node.FirstChild.FirstChild
 	for bodyNode != nil && (bodyNode.Type != html.ElementNode || bodyNode.Data != "body") {
 		bodyNode = bodyNode.NextSibling
