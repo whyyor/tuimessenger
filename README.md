@@ -109,7 +109,7 @@ YAML language server complete and check it as you type.
 Every setting: **[docs/config.md](docs/config.md)**.
 
 The chat list shows avatars, last messages and unread counts. Ctrl+p changes its width, makes it compact (one line per
-chat), and turns avatars or message previews off.
+chat), shows profile photos instead of initials, and turns avatars or message previews off.
 
 ## Keys
 

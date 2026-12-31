@@ -377,7 +377,11 @@ func TestSidebarSettings(t *testing.T) {
 	if strings.Contains(text(), "secret") {
 		t.Error("the message still shows with previews off")
 	}
-	run("Avatars")
+	run("Avatars: initials → photos")
+	if !strings.Contains(text(), "MA") {
+		t.Error("a chat without a photo keeps its initials")
+	}
+	run("Avatars: photos → off")
 	if strings.Contains(text(), "MA") {
 		t.Error("the avatar still shows with avatars off")
 	}

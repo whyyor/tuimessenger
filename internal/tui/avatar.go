@@ -10,6 +10,9 @@ import (
 	"go.mau.fi/mauview"
 	"maunium.net/go/mautrix/id"
 
+	"github.com/whyyor/tuimessenger/internal/rpc/client"
+	"github.com/whyyor/tuimessenger/internal/rpc/store"
+	"github.com/whyyor/tuimessenger/internal/tui/config"
 	"github.com/whyyor/tuimessenger/internal/tui/widget"
 )
 
@@ -70,16 +73,21 @@ func avatarColors(roomID id.RoomID, dim bool) (text, tile tcell.Color) {
 	return text, mixColor(back, text, avatarTint)
 }
 
-// drawAvatar draws a chat's tile at x, y: its initials in the chat's colour. Where the terminal shows images they're
-// in the middle and the tile is a little lower than its two rows, which leaves a gap to the next chat's; else they're
-// text on the first row, and a hairline is the gap.
-func drawAvatar(screen mauview.Screen, protocol string, x, y int, roomID id.RoomID, name string, selected, dim bool) {
-	text, tile := avatarColors(roomID, dim)
-	letters := initials(name)
+// drawAvatar draws a chat's tile at x, y: its photo if those are on and it has one, else its initials in the chat's
+// colour. Where the terminal shows images they're in the middle and the tile is a little lower than its two rows, which
+// leaves a gap to the next chat's; else they're text on the first row, and a hairline is the gap.
+func drawAvatar(screen mauview.Screen, matrix *client.Client, prefs *config.UserPreferences, x, y int, room *store.RoomListEntry, selected, dim bool) {
 	row, behind := tcell.ColorDefault, ColorPane
 	if selected {
 		row, behind = ColorBarBackground, ColorBarBackground
 	}
+	protocol := prefs.ImageProtocol
+	photos := prefs.Avatars == "photos" && !prefs.DisableImages && !prefs.DisableDownloads
+	if photos && drawAvatarPhoto(screen, matrix, protocol, x, y, room.Avatar, row, dim) {
+		return
+	}
+	text, tile := avatarColors(room.RoomID, dim)
+	letters := initials(room.Name)
 	if drawAvatarImage(screen, protocol, x, y, letters, tile, text, row) {
 		return
 	}

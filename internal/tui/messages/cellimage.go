@@ -10,6 +10,11 @@ func CellSize() (w, h int) {
 	return cellSize()
 }
 
+// ImagesUsable says whether DrawCellImage can draw here, for this image_protocol setting.
+func ImagesUsable(protocolPref string) bool {
+	return kittyUsable(protocolPref)
+}
+
 // DrawCellImage draws a small picture over cols×rows cells at x, y, on the colour back. key names the picture: makePNG
 // only runs when the terminal doesn't have it yet. False when images can't be drawn here, so the caller draws text.
 func DrawCellImage(screen mauview.Screen, protocolPref, key string, x, y, cols, rows int, back tcell.Color, makePNG func() []byte) bool {

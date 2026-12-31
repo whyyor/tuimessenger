@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -60,7 +61,7 @@ func (list *RoomList) drawDetailed(screen mauview.Screen, y int, room *store.Roo
 
 	x := chatTextColumn(prefs)
 	if prefs.Avatars != "off" {
-		drawAvatar(screen, prefs.ImageProtocol, avatarColumn, y, room.RoomID, room.Name, selected, loggedOut)
+		drawAvatar(screen, list.parent.matrix, prefs, avatarColumn, y, room, selected, loggedOut)
 	}
 	right := list.width - rightMargin // the text ends before this column
 
@@ -227,11 +228,11 @@ func (view *MainView) sidebarItems() []*paletteItem {
 	if compact {
 		return items // the rest only shows in the detailed list
 	}
-	off := prefs.Avatars == "off"
-	avatars := map[bool]string{true: "off", false: "initials"}
+	avatars := cmp.Or(prefs.Avatars, "initials")
+	nextAvatars := map[string]string{"initials": "photos", "photos": "off", "off": "initials"}[avatars]
 	return append(items,
-		cmd("Avatars: "+avatars[off]+" → "+avatars[!off], "", set("avatars", func() {
-			prefs.Avatars = map[bool]string{true: "off"}[!off]
+		cmd("Avatars: "+avatars+" → "+nextAvatars, "", set("avatars", func() {
+			prefs.Avatars = nextAvatars
 		})).with("profile picture photo sidebar"),
 		cmd("Message previews in the chat list: "+onOff(prefs.MessagePreviews)+" → "+onOff(!prefs.MessagePreviews), "", set("message_previews", func() {
 			prefs.MessagePreviews = !prefs.MessagePreviews

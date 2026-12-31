@@ -21,7 +21,10 @@ import (
 )
 
 // Swapped in tests.
-var drawCellImage = messages.DrawCellImage
+var (
+	drawCellImage = messages.DrawCellImage
+	imagesUsable  = messages.ImagesUsable
+)
 
 // avatarTTF is JetBrains Mono Bold, the default font of Ghostty: a picture can't use the terminal's own font. Only
 // capital letters and #, see THIRD_PARTY_NOTICES.md.
@@ -67,20 +70,26 @@ func drawAvatarImage(screen mauview.Screen, protocol string, x, y int, letters s
 // avatarGap is the see-through part above and below a tile, in percent of a row.
 const avatarGap = 17
 
+// avatarCanvas is an empty, see-through picture for a tile and the part of it the tile takes. Small cells are doubled,
+// which keeps letters sharp where the terminal scales the picture up.
+func avatarCanvas(cellW, cellH int) (*image.NRGBA, image.Rectangle) {
+	for cellW < 16 {
+		cellW, cellH = cellW*2, cellH*2
+	}
+	w, h, gap := avatarWidth*cellW, avatarHeight*cellH, cellH*avatarGap/100
+	return image.NewNRGBA(image.Rect(0, 0, w, h)), image.Rect(0, gap, w, h-gap)
+}
+
 // avatarPNG is a tile with its letters in the exact middle, as large as the terminal's own text.
 func avatarPNG(letters string, tile, text tcell.Color, cellW, cellH int) []byte {
-	for cellW < 16 {
-		cellW, cellH = cellW*2, cellH*2 // keeps the letters sharp where the terminal scales the picture up
-	}
+	img, square := avatarCanvas(cellW, cellH)
 	// A letter is 0.6 of the size wide: one cell, like the terminal's own text.
-	face, err := opentype.NewFace(avatarFont(), &opentype.FaceOptions{Size: float64(cellW) / 0.6, DPI: 72})
+	face, err := opentype.NewFace(avatarFont(), &opentype.FaceOptions{Size: float64(img.Bounds().Dx()/avatarWidth) / 0.6, DPI: 72})
 	if err != nil {
 		return nil
 	}
 	defer face.Close()
-	img := image.NewRGBA(image.Rect(0, 0, avatarWidth*cellW, avatarHeight*cellH))
-	gap := cellH * avatarGap / 100
-	draw.Draw(img, image.Rect(0, gap, img.Bounds().Dx(), img.Bounds().Dy()-gap), image.NewUniform(rgbaOf(tile)), image.Point{}, draw.Src)
+	draw.Draw(img, square, image.NewUniform(rgbaOf(tile)), image.Point{}, draw.Src)
 	d := font.Drawer{Dst: img, Src: image.NewUniform(rgbaOf(text)), Face: face}
 	d.Dot = fixed.Point26_6{
 		X: (fixed.I(img.Bounds().Dx()) - d.MeasureString(letters)) / 2,
