@@ -65,13 +65,13 @@ type FuzzySearchModal struct {
 	wantW, wantH int
 }
 
-// openSwitcher shows Ctrl+k, taller when chats take two lines: nine of them fit, or thirteen one-line ones.
+// openSwitcher shows Ctrl+k, taller when chats take two lines: five of them fit, or thirteen one-line ones.
 func (view *MainView) openSwitcher() {
-	height := 18
+	width, height := 60, 18
 	if view.roomList.detailed() {
-		height = 9*detailedRowHeight + 4 // the selection's last half row, title, prompt and padding
+		width, height = 52, 5*detailedRowHeight+4 // the selection's last half row, title, prompt and padding
 	}
-	view.ShowModal(NewFuzzySearchModal(view, 60, height))
+	view.ShowModal(NewFuzzySearchModal(view, width, height))
 }
 
 func NewFuzzySearchModal(mainView *MainView, width int, height int) *FuzzySearchModal {

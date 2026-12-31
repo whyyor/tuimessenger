@@ -381,3 +381,21 @@ func TestSidebarSettings(t *testing.T) {
 		t.Error("compact is one row per chat")
 	}
 }
+
+// The detailed list has its own background, a little apart from the chat's; compact keeps the screen's.
+func TestDetailedSidebarBackground(t *testing.T) {
+	main := sidebarMain(t, sidebarRoom(1, "Maya", oneOther, oneOther[0], time.Hour, `{"msgtype":"m.text","body":"a"}`, 0))
+	for style, want := range map[string]tcell.Color{"": ColorPane, "compact": tcell.ColorDefault} {
+		main.config.Preferences.SidebarStyle = style
+		sim := tcell.NewSimulationScreen("")
+		_ = sim.Init()
+		sim.SetSize(38, 8)
+		newBufferedRoot(main.roomList).Draw(sim)
+		for _, at := range [][2]int{{0, 0}, {37, 7}, {10, 1}} {
+			_, _, cell, _ := sim.GetContent(at[0], at[1])
+			if _, bg, _ := cell.Decompose(); bg != want {
+				t.Errorf("%q at %v: %v, want %v", style, at, bg, want)
+			}
+		}
+	}
+}

@@ -93,7 +93,7 @@ func TestDetailedSwitcherScrolls(t *testing.T) {
 		}
 	}
 	_, rows := drawSwitcherAt(fs, 80, 35)
-	if n := strings.Count(strings.Join(rows, "\n"), "chat-"); n != 9 {
-		t.Errorf("%d chats fit, want 9", n)
+	if n := strings.Count(strings.Join(rows, "\n"), "chat-"); n != 5 {
+		t.Errorf("%d chats fit, want 5", n)
 	}
 }
