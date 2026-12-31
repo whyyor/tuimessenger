@@ -325,7 +325,11 @@ func (list *RoomList) Draw(screen mauview.Screen) {
 	if list.detailed() {
 		now := time.Now()
 		for i, room := range roomSlice {
-			list.drawDetailed(screen, i*rowHeight, room, muted[room.RoomID], now)
+			selected := room.RoomID == list.selected
+			list.drawDetailed(screen, i*rowHeight, room, chatRow{
+				width: list.width, selected: selected, marker: ColorSelectionBackground, muted: muted[room.RoomID],
+				draft: !selected && drafts.has(room.RoomID), now: now,
+			})
 		}
 		return
 	}

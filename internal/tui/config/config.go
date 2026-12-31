@@ -49,12 +49,12 @@ type UserPreferences struct {
 	VideoPlayer    string `yaml:"video_player" enum:"window,terminal" default:"window" doc:"Where mpv plays videos and GIFs (p): in its own window (smooth), or inside the terminal (no extra window, but choppy: the terminal gets every frame as an image). Without a desktop (SSH) it's always the terminal."`
 	SidebarOnStart bool   `yaml:"sidebar_on_start" default:"true" doc:"Show the chat list sidebar when tuimessenger starts (Ctrl+s toggles it for the session)."`
 	// SidebarStyle: "" is detailed.
-	SidebarStyle string `yaml:"sidebar_style" enum:"detailed,compact" default:"detailed" doc:"How the chat list looks: detailed (two lines per chat, with avatar, last message and time) or compact (one line)."`
+	SidebarStyle string `yaml:"sidebar_style" enum:"detailed,compact" default:"detailed" doc:"How the chat list and Ctrl+k look: detailed (two lines per chat, with avatar, last message and time) or compact (one line)."`
 	// SidebarWidth: 0 is the style's own width.
 	SidebarWidth int `yaml:"sidebar_width" min:"20" max:"80" default:"38" doc:"The chat list's width in columns (unset: 38, or 25 when compact). At most half the window."`
 	// Avatars: "" is initials.
-	Avatars              string `yaml:"avatars" enum:"initials,off" default:"initials" doc:"Avatars in the detailed chat list: a coloured tile with the chat's initials, or off."`
-	MessagePreviews      bool   `yaml:"message_previews" default:"true" doc:"Show each chat's last message in the detailed chat list."`
+	Avatars              string `yaml:"avatars" enum:"initials,off" default:"initials" doc:"Avatars in the detailed chat list and Ctrl+k: a tinted square with the chat's initials (in its middle where the terminal shows images), or off."`
+	MessagePreviews      bool   `yaml:"message_previews" default:"true" doc:"Show each chat's last message in the detailed chat list and Ctrl+k."`
 	HideAliases          bool   `yaml:"hide_aliases" doc:"Keep your chat aliases out of lists and headers; they still match when searching."`
 	HideTimestamp        bool   `yaml:"hide_timestamp" doc:"Hide message times in the classic layout."`
 	BareMessageView      bool   `yaml:"bare_message_view" doc:"Plain text messages without images or formatting (also Ctrl+l / Alt+l, the pager)."`

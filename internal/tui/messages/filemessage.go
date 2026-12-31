@@ -651,16 +651,7 @@ func (msg *FileMessage) Draw(screen mauview.Screen, uiMsg *UIMessage) {
 			rows, drewKitty = msg.kittyRows, true
 		} else if graphicsEnsurePlaced(img, msg.kittyPNG, msg.kittyCols, msg.kittyRows) {
 			msg.kittyPNG = nil // the terminal keeps the image now
-			// Foreground color carries the image ID; diacritics carry the
-			// cell's position in the virtual placement grid.
-			style := tcell.StyleDefault.Foreground(tcell.NewRGBColor(
-				int32(img.id>>16&0xff), int32(img.id>>8&0xff), int32(img.id&0xff)))
-			for y := 0; y < msg.kittyRows; y++ {
-				for x := 0; x < msg.kittyCols; x++ {
-					screen.SetContent(x, y, kittyPlaceholder,
-						[]rune{kittyRowColDiacritics[y], kittyRowColDiacritics[x]}, style)
-				}
-			}
+			drawPlaceholders(screen, img, 0, 0, msg.kittyCols, msg.kittyRows, tcell.StyleDefault)
 			rows = msg.kittyRows
 			drewKitty = true
 		} else if len(msg.kittyPNG) == 0 && !kittyTransmitted(msg.URL.String()) {

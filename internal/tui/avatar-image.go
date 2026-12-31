@@ -1,0 +1,89 @@
+package tui
+
+import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"sync"
+
+	"github.com/gdamore/tcell/v2"
+	"go.mau.fi/mauview"
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/gofont/gobold"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/font/sfnt"
+	"golang.org/x/image/math/fixed"
+
+	"github.com/whyyor/tuimessenger/internal/tui/messages"
+)
+
+// Swapped in tests.
+var drawCellImage = messages.DrawCellImage
+
+var avatarFont = sync.OnceValue(func() *sfnt.Font {
+	f, err := opentype.Parse(gobold.TTF)
+	if err != nil {
+		return nil
+	}
+	return f
+})
+
+// avatarFontHas says whether our font can write these letters (Latin, Greek and Cyrillic; not Hindi or Chinese).
+func avatarFontHas(letters string) bool {
+	f := avatarFont()
+	if f == nil {
+		return false
+	}
+	var buf sfnt.Buffer
+	for _, r := range letters {
+		if i, err := f.GlyphIndex(&buf, r); err != nil || i == 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// drawAvatarImage draws the tile as a picture, as text can't sit halfway between its two rows. False when it can't.
+func drawAvatarImage(screen mauview.Screen, protocol string, x, y int, letters string, tile, text tcell.Color) bool {
+	if !avatarFontHas(letters) {
+		return false
+	}
+	cellW, cellH := messages.CellSize()
+	key := fmt.Sprintf("avatar:%s:%06x:%06x:%dx%d", letters, tile.Hex(), text.Hex(), cellW, cellH)
+	return drawCellImage(screen, protocol, key, x, y, avatarWidth, avatarHeight, tile, func() []byte {
+		return avatarPNG(letters, tile, text, cellW, cellH)
+	})
+}
+
+// avatarPNG is a tile with its letters in the exact middle, as large as the terminal's own text.
+func avatarPNG(letters string, tile, text tcell.Color, cellW, cellH int) []byte {
+	for cellW < 16 {
+		cellW, cellH = cellW*2, cellH*2 // keeps the letters sharp where the terminal scales the picture up
+	}
+	face, err := opentype.NewFace(avatarFont(), &opentype.FaceOptions{Size: 1.6 * float64(cellW), DPI: 72})
+	if err != nil {
+		return nil
+	}
+	defer face.Close()
+	img := image.NewRGBA(image.Rect(0, 0, avatarWidth*cellW, avatarHeight*cellH))
+	draw.Draw(img, img.Bounds(), image.NewUniform(rgbaOf(tile)), image.Point{}, draw.Src)
+	d := font.Drawer{Dst: img, Src: image.NewUniform(rgbaOf(text)), Face: face}
+	d.Dot = fixed.Point26_6{
+		X: (fixed.I(img.Bounds().Dx()) - d.MeasureString(letters)) / 2,
+		Y: (fixed.I(img.Bounds().Dy()) + face.Metrics().CapHeight) / 2,
+	}
+	d.DrawString(letters)
+	var buf bytes.Buffer
+	if png.Encode(&buf, img) != nil {
+		return nil
+	}
+	return buf.Bytes()
+}
+
+func rgbaOf(c tcell.Color) color.RGBA {
+	r, g, b := c.TrueColor().RGB()
+	return color.RGBA{uint8(r), uint8(g), uint8(b), 0xff}
+}

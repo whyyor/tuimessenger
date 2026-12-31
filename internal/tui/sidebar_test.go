@@ -1,7 +1,10 @@
 package tui
 
 import (
+	"bytes"
 	"encoding/json"
+	"image"
+	"image/png"
 	"strings"
 	"testing"
 	"time"
@@ -53,6 +56,7 @@ func sidebarMain(t *testing.T, rooms ...*jsoncmd.SyncRoom) *MainView {
 	}
 	gs.ApplySync(sync)
 	cfg := config.NewConfigAt(t.TempDir(), t.TempDir())
+	cfg.Preferences.ImageProtocol = "ansi" // never write to the terminal the tests run in
 	main := &MainView{matrix: &client.Client{Store: gs}, config: cfg, parent: &App{}}
 	main.roomList = NewRoomList(main)
 	main.roomView = mauview.NewBox(nil).SetBorder(false)
@@ -73,44 +77,115 @@ var (
 	twoOthers = []id.UserID{"@slackgo_1:x", "@slackgo_2:x"}
 )
 
-// Two rows per chat: avatar, name and time; then who said what, and the unread count.
+// Per chat an empty row, then avatar, name and time, then network, who said what and the unread count.
 func TestDetailedSidebar(t *testing.T) {
 	main := sidebarMain(t,
 		sidebarRoom(1, "Maya", oneOther, oneOther[0], 4*time.Minute, `{"msgtype":"m.text","body":"dinner at 8?\nI booked"}`, 2),
 		sidebarRoom(2, "Design team", twoOthers, twoOthers[0], time.Hour, `{"msgtype":"m.image","body":"logo.png","filename":"logo.png"}`, 0),
 		sidebarRoom(3, "Rahul", oneOther, sidebarMe, 3*time.Hour, `{"msgtype":"m.text","body":"see you"}`, 0),
 	)
-	main.roomList.selected = "!Rahul:x"
-	sim, rows := drawSidebar(t, main, 38, 8)
-	for i, want := range [][]string{
-		{" MA ", " Maya ", "4m"}, {"dinner at 8? I booked", " 2"},
-		{" DT ", " Design team ", "1h"}, {"Arjun: Photo"},
-		{"▌", " RA ", " Rahul ", "3h"}, {"▌", "You: see you"},
+	main.roomList.selected = "!Design team:x"
+	sim, rows := drawSidebar(t, main, 38, 10)
+	whatsapp, _ := BridgeIconColor("whatsapp")
+	slack, _ := BridgeIconColor("slack")
+	for i, want := range []string{
+		"", "   MA   Maya                       4m", "        " + whatsapp + " dinner at 8? I booked    2",
+		"▗" + strings.Repeat("▄", 37), "▐  DT   Design team                1h", "▐       " + slack + " Arjun: Photo",
+		"▝" + strings.Repeat("▀", 37), "   RA   Rahul                      3h", "        " + whatsapp + " You: see you", "",
 	} {
-		for _, text := range want {
-			if !strings.Contains(rows[i], text) {
-				t.Errorf("row %d lacks %q: %q", i, text, rows[i])
-			}
+		if got := strings.TrimRight(rows[i], " "); got != want {
+			t.Errorf("row %d:\n got %q\nwant %q", i, got, want)
 		}
 	}
-	icon, _ := BridgeIconColor("whatsapp")
-	if r, _, style, _ := sim.GetContent(5, 1); string(r) != icon {
-		t.Errorf("the network's badge is in the avatar's corner, got %q", r)
-	} else if _, bg, _ := style.Decompose(); bg != tcell.ColorDefault {
-		t.Error("the badge sits in a notch showing the row's background")
+	colors := func(x, y int) [2]tcell.Color {
+		_, _, style, _ := sim.GetContent(x, y)
+		fg, bg, _ := style.Decompose()
+		return [2]tcell.Color{fg, bg}
 	}
-	if _, _, style, _ := sim.GetContent(2, 0); style != tcell.StyleDefault.Background(avatarColor("!Maya:x")).Foreground(ColorOnPill).Bold(true) {
-		t.Error("the avatar is a solid tile in the chat's colour")
+	text := avatarColor("!Maya:x")
+	tile := mixColor(tcell.NewHexColor(0x0b0e13), text, avatarTint)
+	for _, c := range [][2]int{{2, 1}, {5, 1}, {2, 2}, {5, 2}} {
+		if got := colors(c[0], c[1]); got != [2]tcell.Color{text, tile} {
+			t.Errorf("the avatar is a whole tinted square, at %v: %v", c, got)
+		}
 	}
-	if _, _, style, _ := sim.GetContent(36, 1); style == tcell.StyleDefault {
+	if got := colors(34, 2); got[1] != ColorUnreadBadge {
 		t.Error("the unread count is a pill")
 	}
-	if r, _, _, _ := sim.GetContent(37, 1); r != ' ' {
-		t.Errorf("the last column stays empty, got %q", r)
+	if got := colors(36, 1); got[0] != ColorStatusText {
+		t.Error("the time is dim, also of an unread chat")
+	}
+	for y := 3; y <= 6; y++ {
+		if got := colors(0, y); got != [2]tcell.Color{ColorSelectionBackground, tcell.ColorDefault} {
+			t.Errorf("the selection's line on row %d: %v", y, got)
+		}
+	}
+	if got := colors(37, 5); got[1] != ColorBarBackground {
+		t.Error("the selection reaches the right edge")
 	}
 }
 
-// Both rows of a chat open it, also with a header row above and after scrolling.
+// Where the terminal shows images the initials are a picture, one for all chats that look the same.
+func TestAvatarImage(t *testing.T) {
+	type call struct {
+		key        string
+		x, y, w, h int
+	}
+	var calls []call
+	old := drawCellImage
+	t.Cleanup(func() { drawCellImage = old })
+	drawCellImage = func(_ mauview.Screen, _, key string, x, y, w, h int, _ tcell.Color, makePNG func() []byte) bool {
+		calls = append(calls, call{key, x, y, w, h})
+		return len(makePNG()) > 0
+	}
+	main := sidebarMain(t,
+		sidebarRoom(1, "Maya", oneOther, oneOther[0], time.Minute, `{"msgtype":"m.text","body":"a"}`, 0),
+		sidebarRoom(2, "माया", oneOther, oneOther[0], time.Hour, `{"msgtype":"m.text","body":"b"}`, 0),
+	)
+	_, rows := drawSidebar(t, main, 38, 8)
+	if len(calls) != 1 || calls[0].x != 2 || calls[0].y != 1 || calls[0].w != 4 || calls[0].h != 2 {
+		t.Fatalf("one picture, for Maya: %+v", calls)
+	}
+	if strings.Contains(rows[1], "MA") {
+		t.Error("the letters aren't written twice")
+	}
+	if !strings.Contains(rows[4], "मय") {
+		t.Errorf("letters our font lacks are text: %q", rows[4])
+	}
+	drawSidebar(t, main, 38, 8)
+	if calls[1].key != calls[0].key {
+		t.Error("the picture is reused")
+	}
+}
+
+func TestAvatarPNGIsCentred(t *testing.T) {
+	back, text := tcell.NewHexColor(0x202020), tcell.NewHexColor(0xffffff)
+	for _, letters := range []string{"MA", "WM", "H"} {
+		for _, cell := range [][2]int{{10, 20}, {17, 35}, {8, 17}} {
+			img, err := png.Decode(bytes.NewReader(avatarPNG(letters, back, text, cell[0], cell[1])))
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, ink := img.Bounds(), image.Rectangle{}
+			for y := range b.Dy() {
+				for x := range b.Dx() {
+					if r, _, _, _ := img.At(x, y).RGBA(); r>>8 > 0x80 {
+						ink = ink.Union(image.Rect(x, y, x+1, y+1))
+					}
+				}
+			}
+			if ink.Empty() || b.Dx()*cell[1]*2 != b.Dy()*cell[0]*4 {
+				t.Fatalf("%s %v: %v in %v", letters, cell, ink, b)
+			}
+			left, right, top, bottom := ink.Min.X, b.Dx()-ink.Max.X, ink.Min.Y, b.Dy()-ink.Max.Y
+			if max(left-right, right-left) > 3 || max(top-bottom, bottom-top) > 2 || left < 2 {
+				t.Errorf("%s %v: margins %d %d, %d %d", letters, cell, left, right, top, bottom)
+			}
+		}
+	}
+}
+
+// All rows of a chat open it, also with a header row above and after scrolling.
 func TestDetailedSidebarClicks(t *testing.T) {
 	var rooms []*jsoncmd.SyncRoom
 	for i, name := range []string{"a", "b", "c", "d", "e"} {
@@ -119,7 +194,7 @@ func TestDetailedSidebarClicks(t *testing.T) {
 	main := sidebarMain(t, rooms...)
 	main.config.Preferences.EnablePanels = true
 	list := main.roomList
-	drawSidebar(t, main, 38, 7) // a title and three chats
+	drawSidebar(t, main, 38, 11) // a title and three chats
 	if list.addScrollOffset(1); list.scrollOffset != 1 {
 		t.Errorf("scrolled one chat: offset %d", list.scrollOffset)
 	}
@@ -133,14 +208,19 @@ func TestDetailedSidebarClicks(t *testing.T) {
 	check(0, "")
 	check(1, "!a:x")
 	check(2, "!a:x")
-	check(3, "!b:x")
+	check(3, "!a:x")
+	check(4, "!b:x")
+	if list.height = 9; list.visible() != 2 {
+		t.Errorf("the last chat needs half a row under it for the selection: %d fit in 9 rows", list.visible())
+	}
+	list.height = 10
 	list.SetSelected("!e:x")
 	if list.scrollOffset != 2 {
 		t.Errorf("the selected chat is scrolled into view: offset %d", list.scrollOffset)
 	}
 	check(1, "!c:x")
-	check(6, "!e:x")
-	check(7, "")
+	check(9, "!e:x")
+	check(10, "")
 	list.addScrollOffset(100)
 	if list.scrollOffset != 2 {
 		t.Errorf("scrolling stops at the last chat: offset %d", list.scrollOffset)
@@ -296,7 +376,7 @@ func TestSidebarSettings(t *testing.T) {
 	if main.sidebarWidth != 44 || main.roomList.width != 44 {
 		t.Errorf("width %d, drawn %d", main.sidebarWidth, main.roomList.width)
 	}
-	run("Sidebar style: detailed → compact")
+	run("Chat list and Ctrl+k: detailed → compact")
 	if main.roomList.rowHeight() != 1 {
 		t.Error("compact is one row per chat")
 	}

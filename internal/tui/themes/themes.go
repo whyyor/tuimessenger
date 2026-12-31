@@ -266,7 +266,6 @@ func mapSlots(s map[string]rgba) Colors {
 		"toast_info":             get("info", "primary").hex(),
 		"toast_warning":          get("warning", "accent").hex(),
 		"toast_error":            get("error", "accent").hex(),
-		"unread_badge":           get("info", "primary").hex(),
 		"unread_mention":         get("warning", "accent").hex(),
 		"pill_yellow":            get("warning", "accent").hex(),
 		"pill_pink":              s["accent"].hex(),

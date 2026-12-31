@@ -54,29 +54,29 @@ func avatarColor(roomID id.RoomID) tcell.Color {
 	return colors[h.Sum32()%uint32(len(colors))]
 }
 
-// drawAvatar draws a chat's tile at x, y: its initials on a solid square, with the network's icon in a notch in the
-// bottom right corner. row is the row's own style, whose background shows in the notch.
-func drawAvatar(screen mauview.Screen, x, y int, roomID id.RoomID, name, bridge string, row tcell.Style, dim bool) {
-	_, back, _ := row.Decompose()
-	color, text := avatarColor(roomID), ColorOnPill
-	if dim {
-		color, text = ColorBorder, ColorStatusText
-	}
-	tile := tcell.StyleDefault.Background(color).Foreground(text).Bold(true)
-	widget.WriteLinePadded(screen, mauview.AlignLeft, "", x, y, avatarWidth, tile)
-	letters := initials(name)
-	width := runewidth.StringWidth(letters)
-	widget.WriteLine(screen, mauview.AlignLeft, letters, x+(avatarWidth-width)/2, y, width, tile)
+// avatarTint is how much of the chat's colour is in its tile, in percent; the rest is the background.
+const avatarTint = 26
 
-	// A thin line of background under the tile keeps it apart from the next chat's. It's drawn reversed, because the
-	// terminal's own background can't be used as a text colour.
-	edge := tcell.StyleDefault.Foreground(color).Background(back).Reverse(true)
-	for col := range avatarWidth - 1 {
-		screen.SetContent(x+col, y+1, '▁', nil, edge)
-	}
-	icon, iconColor := BridgeIconColor(bridge)
+// drawAvatar draws a chat's tile at x, y: its initials in the chat's colour on a dark tint of it. They're in the
+// middle where the terminal shows images, else text on the first row.
+func drawAvatar(screen mauview.Screen, protocol string, x, y int, roomID id.RoomID, name string, dim bool) {
+	text := avatarColor(roomID)
 	if dim {
-		iconColor = ColorStatusText
+		text = ColorStatusText
 	}
-	widget.WriteLine(screen, mauview.AlignLeft, icon, x+avatarWidth-1, y+1, 1, tcell.StyleDefault.Foreground(iconColor).Background(back))
+	back := ColorBackground
+	if !back.Valid() {
+		back = tcell.NewHexColor(0x0b0e13) // the terminal's own, which we can't know: assume a dark one
+	}
+	tile := mixColor(back, text, avatarTint)
+	letters := initials(name)
+	if drawAvatarImage(screen, protocol, x, y, letters, tile, text) {
+		return
+	}
+	style := tcell.StyleDefault.Background(tile).Foreground(text).Bold(true)
+	for row := range avatarHeight {
+		widget.WriteLinePadded(screen, mauview.AlignLeft, "", x, y+row, avatarWidth, style)
+	}
+	width := runewidth.StringWidth(letters)
+	widget.WriteLine(screen, mauview.AlignLeft, letters, x+(avatarWidth-width)/2, y, width, style)
 }
